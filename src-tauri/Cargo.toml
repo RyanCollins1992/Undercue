@@ -3,7 +3,7 @@ name = "undercue"
 version = "1.0.0"
 description = "Undercue — free, offline floating teleprompter"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.92"
 license = "MIT"
 
 [lib]
@@ -31,3 +31,8 @@ panic = "abort"
 strip = true
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+
+# Desktop only: a second launch focuses the running app instead of starting another copy.
+# On Windows it uses a named mutex and a window message (WM_COPYDATA); no network.
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = "2"

@@ -62,6 +62,7 @@ The app was built and tested on Linux. These need a real Windows 10/11 machine:
 | Multiple monitors and different scaling (e.g. 100% + 150%) | Move the window to the second screen, close it, reopen it. It should return there. Unplug the monitor and reopen. It should come back on screen |
 | Global hotkeys while Teams has focus | Ctrl+Alt+PgDn / PgUp / H with Teams focused |
 | Hotkey conflicts with company tools | A warning appears in the teleprompter's Display panel if a hotkey is taken |
+| Only one copy runs | Start Undercue, minimise it, start it again: the first window comes back to the front and only one `undercue.exe` remains |
 | Clean uninstall | Settings → Apps → Undercue → Uninstall, then check `%LOCALAPPDATA%` |
 | AI assistant with a real model | Install Ollama, `ollama pull phi4-mini`, run `npm run eval:ai`, then try ✦ on your demo plan |
 | Offline operation | Turn off Wi-Fi, import a PDF and present |

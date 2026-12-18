@@ -24,6 +24,7 @@ Every direct dependency is listed below. Exact versions, including transitive on
 |---|---|---|---|---|
 | tauri | 2.x (lock: 2.13.0) | MIT / Apache-2.0 | Desktop shell, WebView2 window, IPC | None used by Undercue |
 | tauri-plugin-global-shortcut | 2.x | MIT / Apache-2.0 | Hotkey registration (uses `global-hotkey` → Win32 `RegisterHotKey`) | None |
+| tauri-plugin-single-instance (desktop only) | 2.x (lock: 2.5.5) | MIT / Apache-2.0 | Only one copy of Undercue runs: opening it again brings the running copy forward. On Windows it uses a named mutex and a small invisible window that receives a `WM_COPYDATA` message from the second launch. No JavaScript API, no capability needed | None. It switches on tokio's `net` feature, which adds `mio` (MIT) and `socket2` (MIT / Apache-2.0) to the build, but it opens no sockets on Windows. On Linux it uses the D-Bus session bus |
 | serde, serde_json | 1.x | MIT / Apache-2.0 | JSON reading/writing | None |
 | ureq | 3.x (no default features: **no TLS**, JSON only) | MIT / Apache-2.0 | HTTP client for the optional AI assistant's local model connection | Plain HTTP to `127.0.0.1` only, enforced in `src/ai.rs`; cannot make HTTPS connections |
 | raw-window-handle | 0.6 | MIT / Apache-2.0 / Zlib | Gets the window handle for capture exclusion | None |
