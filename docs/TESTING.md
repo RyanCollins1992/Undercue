@@ -6,6 +6,7 @@
 |---|---|---|
 | PDF conversion (unit) | `npm test` | Four sample PDFs in `tests/fixtures` (regenerate with `python scripts/make-fixtures.py`): <br>• **3 sections**, prose style: intro/main/conclusion detection; script vs actions vs reminders vs transition; "Explain that…" rewording; TBC flag <br>• **7 sections**, same-size bold headings: adapts to 7; "Say:" labels; image flagged once; "Figure 1" reference kept <br>• **no headings**: falls back to one section per page and says so; repeated body lines are not mistaken for page headers <br>• **scanned** (image only): reports the unreadable page instead of inventing content <br>• heading parsing (durations, optional, trailing instructions), section-type rules <br>• **repeat imports** give identical structure |
 | Data validation | `npm test` | Damaged or unsafe demonstration files are rejected or repaired; preferences merge with defaults |
+| Speech-model checksum (unit) | `npm test` | Every model archive, downloaded or local, must match the pinned SHA-256; a bundled model that no longer matches its stamp is rebuilt; `CUE_REQUIRE_VOICE=1` refuses a missing or unverified model; on Windows the build always uses Windows' own `tar.exe` |
 | Real demo plan | `CUE_SAMPLE_PDF=path/to/demo-plan.pdf npm test` | Imports a real plan end-to-end (the PDF is not included in the repository) |
 | Voice following (unit) | `npm test` | Straight reading to the end of a section; misheard words; ad-libbing does not move the position; a few common words do not cause jumps; a skipped sentence is followed; going back to re-read needs clear evidence; tokenizer handles compound words and numbers |
 | Pause when silent (unit) | `npm test` | Speech is detected above background noise; short gaps between words don't pause; a click or cough doesn't start scrolling; a constant fan or air-con is learned as background |
@@ -16,6 +17,15 @@
 | Voice-following benchmark | `npx vitest run tests/voice-bench.test.ts --silent=false` | Simulated presenters: clean read, 15% misheard + 8% dropped words, skipped sentence, aside then resume (reports Off script), interruption containing script words, repeated phrases, re-reading, jumping ahead; prints a table (final position, lag, words ahead of the speaker, backward jumps) |
 | Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Demonstration ids cannot escape the data folder; the AI gateway accepts loopback http addresses only |
 | End-to-end (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
+
+## Results on Windows 11 (first Windows build)
+
+Windows 11 Pro 26H2 (build 26300), Node 24, Rust stable (MSVC), Visual Studio Build Tools 2026, WebView2 159.
+
+- `npm ci`, `npm test` (71 passed, 1 skipped), `cargo test --locked` (2 passed) and `npx tauri build --debug --no-bundle` all passed.
+- The Windows-only capture and safety code (`capture.rs`, `safety.rs`) compiled for the first time, with no warnings.
+- The debug app started and opened no network connections while idle.
+- Not yet run on Windows: the WebDriver end-to-end tests, and any real Teams, Zoom, Meet or Webex test. See the checklist in [PLAN.md](PLAN.md).
 
 ## Results from the Meeting Mode session
 
@@ -46,7 +56,7 @@ The app was built and tested on Linux. These need a real Windows 10/11 machine:
 |---|---|
 | Windows build and per-user install without admin | Option A or B in BUILD_AND_INSTALL.md |
 | **Teams screen-sharing privacy** | Procedure in SCREEN_SHARING.md (whole screen and single window) |
-| Capture-exclusion badge shows "Private" | Start the teleprompter. The badge is in the header |
+| Capture-exclusion badge shows "Protected" | Start the teleprompter. The badge is in the header |
 | Always-on-top over Teams, browser and full-screen apps | Open the teleprompter, click into Teams and the browser |
 | Transparency, rounded window, dragging, resize grip, lock | Use the header and corner grip, and the lock button |
 | Multiple monitors and different scaling (e.g. 100% + 150%) | Move the window to the second screen, close it, reopen it. It should return there. Unplug the monitor and reopen. It should come back on screen |

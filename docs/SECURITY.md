@@ -11,7 +11,7 @@ This document is written so that you or your IT/security team can check what Cue
 | Telemetry, analytics, ads, tracking | None. |
 | Microphone | **Only for two optional features, both off until you switch them on:** voice following, and auto-scroll's *pause when I stop talking* (volume only, no recognition). Audio is processed in memory on this computer and never recorded, stored or sent. Microphone access is granted to the teleprompter window only. See [VOICE.md](VOICE.md). |
 | Camera, location, screen recording | Never used. These web permissions are always denied (`on_permission_request` in `src-tauri/src/lib.rs`). |
-| Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered from Cue's native code whenever Cue is running, so the presenter can always hide the script or get the mouse back. Cue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
+| Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered by Cue's native code as soon as the main window has loaded, and stay registered while Cue is running, so the presenter can always hide the script or get the mouse back. Cue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
 | Files | Cue reads only the PDF you choose in the file picker or drag into the window. It writes only inside its own data folder. |
 | Administrator rights | Not needed (per-user installer). |
 | Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. |
@@ -35,7 +35,7 @@ Data is **not encrypted** at rest. It is protected by your Windows account and a
 
 ## Permissions (Tauri capabilities)
 
-Tauri grants each window only the permissions listed in `src-tauri/capabilities/`:
+Tauri grants each window only the core and plugin permissions listed in `src-tauri/capabilities/`. Cue's own Rust commands (listed below) can currently be called from either window; limiting them per window is planned ([PLAN.md](PLAN.md), Stage 9). Both windows load only Cue's bundled code.
 
 - **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
 - **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
@@ -68,6 +68,6 @@ No file-system, shell, HTTP, opener, updater or clipboard plugins are included.
 - Third-party libraries contain URLs that are never used at runtime. For example, tesseract.js has a default CDN path that Cue overrides with bundled files, and the CSP would block it anyway. You can confirm the app is offline with the network check in [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md).
 - PDF parsing uses pdf.js (Mozilla's PDF reader). Like any parser it could contain undiscovered bugs. Only import PDFs from sources you trust, and keep Cue updated by rebuilding with patched dependencies (`npm audit`, `cargo audit`).
 - Global hotkeys are system-wide while the teleprompter is open, so the same combination will not reach other apps during that time.
-- The speech model is downloaded at **build** time from alphacephei.com (the Vosk project) and pinned by SHA-256 after the first download. The app never downloads it.
+- The speech model is downloaded at **build** time from alphacephei.com (the Vosk project) and checked against the SHA-256 committed in `scripts/vosk-model.sha256` (confirmed against two independent mirrors). The app never downloads it.
 - vosk-browser 0.0.8 (last released 2022) bundles an old `uuid` library that `npm audit` reports (GHSA-w5hq-g745-h8pq, moderate). The advisory concerns `uuid` v3/v5/v6 with a caller-supplied buffer. vosk-browser only calls `v4()`, so Cue is not affected, but the warning will appear in audits.
 - Data at rest is not encrypted by Cue.

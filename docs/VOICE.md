@@ -48,10 +48,10 @@ Audio is **never recorded, saved or sent anywhere**. The recognised words are ke
 
 ## Building with or without voice
 
-The English model (about 40 MB) is **downloaded at build time only** by `scripts/copy-assets.mjs`, from <https://alphacephei.com/vosk/models/>, and bundled into the installer. It is checked against the SHA-256 in `scripts/vosk-model.sha256`. The first build records it; commit that file so later builds are verified against it.
+The English model (about 40 MB) is **downloaded at build time only** by `scripts/copy-assets.mjs`, from <https://alphacephei.com/vosk/models/>, and bundled into the installer. It is checked against the SHA-256 in `scripts/vosk-model.sha256`, which is committed in the repository. That checksum was confirmed against two independent mirrors of the same file.
 
-- To build offline, download `vosk-model-small-en-us-0.15.zip` yourself and set `CUE_VOSK_MODEL_FILE=C:\path\to\vosk-model-small-en-us-0.15.zip`.
-- If the model can't be obtained, the build still succeeds. The microphone button then shows *"The offline speech model is not included in this build."*
+- To build offline, download `vosk-model-small-en-us-0.15.zip` yourself and set `CUE_VOSK_MODEL_FILE=C:\path\to\vosk-model-small-en-us-0.15.zip`. It is checked against the same checksum. For a repacked `.tar.gz`, also set `CUE_VOSK_MODEL_SHA256` to its checksum.
+- If the model can't be obtained, the build still succeeds. The microphone button then shows *"The offline speech model is not included in this build."* Release builds set `CUE_REQUIRE_VOICE=1`, which stops the build instead.
 
 ## What was tested
 

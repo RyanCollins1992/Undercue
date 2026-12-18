@@ -18,9 +18,9 @@ Prerequisites (one-off):
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 22 LTS | <https://nodejs.org> |
+| Node.js | 22 LTS or later (tested with 24) | <https://nodejs.org> |
 | Rust | stable, MSVC toolchain | <https://rustup.rs> |
-| Visual Studio Build Tools | 2022, "Desktop development with C++" | Required by Rust on Windows (admin to install) |
+| Visual Studio Build Tools | 2022 or later (tested with 2026), "Desktop development with C++" | Required by Rust on Windows (admin to install) |
 | WebView2 Runtime | Evergreen | Pre-installed on Windows 10/11 |
 
 ```powershell
@@ -32,7 +32,7 @@ npx tauri build             # → src-tauri\target\release\bundle\nsis\*.exe and
 
 For development with hot reload: `npx tauri dev`.
 
-`npm ci`, `cargo` and the first `npm run build` (which downloads the 40 MB speech model, see [VOICE.md](VOICE.md)) need internet access **at build time only**. The built app never uses the internet (the optional AI assistant only talks to a model on your own computer). To build without the model, just let the download fail: voice following will be disabled and everything else works.
+`npm ci`, `cargo` and the first `npm run build` (which downloads the 40 MB speech model, see [VOICE.md](VOICE.md)) need internet access **at build time only**. The built app never uses the internet (the optional AI assistant only talks to a model on your own computer). To build without the model, just let the download fail: voice following will be disabled and everything else works. Release builds (the GitHub Actions workflow) set `CUE_REQUIRE_VOICE=1` and stop instead, so an installer never ships without voice following by accident.
 
 ## Install
 
@@ -49,8 +49,8 @@ The installer is **not code-signed**, so Windows SmartScreen may warn about an u
    ```powershell
    Get-FileHash .\Cue_1.0.0_x64-setup.exe -Algorithm SHA256
    ```
-2. **Pinned dependencies.** `package-lock.json` and `src-tauri/Cargo.lock` pin every dependency version and its integrity hash. `npm ci` and `cargo --locked` refuse to build if anything differs. The speech model is checked against `scripts/vosk-model.sha256` (commit this file after your first build).
-3. **Source review.** All application logic is in `src/` (TypeScript) and `src-tauri/src/` (about 300 lines of Rust). There is no obfuscated or minified first-party code in the repository.
+2. **Pinned dependencies.** `package-lock.json` and `src-tauri/Cargo.lock` pin every dependency version and its integrity hash. `npm ci` and `cargo --locked` refuse to build if anything differs. The speech model, downloaded or supplied with `CUE_VOSK_MODEL_FILE`, is checked against `scripts/vosk-model.sha256`, which is committed in the repository. A model left over from an earlier build is reused only if its checksum stamp still matches.
+3. **Source review.** All application logic is in `src/` (TypeScript) and `src-tauri/src/` (about 900 lines of Rust). There is no obfuscated or minified first-party code in the repository.
 4. **Network check (optional).** While Cue is running, `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` should show no connections. See [SECURITY.md](SECURITY.md).
 
 Builds are not bit-for-bit reproducible across machines (compiler paths and timestamps differ), so verify checksums against the build you or IT produced.
