@@ -3,11 +3,11 @@ import { keywordsOf, promptOf } from '../src/lib/condense';
 import { placeRect } from '../src/lib/placement';
 
 const PARAS = [
-  "So, now let's open PolicyCenter and create a new submission for Acme Logistics. You'll see the account summary load on the right.",
-  'The underwriting rules flag anything over 250,000 euro, which saves the team about 40% of manual review time.',
-  'Explain that the integration with Guidewire Cloud runs every 15 minutes, so the quote reflects the latest broker data.',
+  "So, now let's open TaskBoard and create a new list for the Riverside Book Club. You'll see the member summary load on the right.",
+  'The budget covers anything up to 250,000 euro, which saves the committee about 40% of the usual planning time.',
+  'Explain that the bus from Harbour Station runs every 15 minutes, so guests can arrive whenever suits them.',
   'Thank you all for joining today.',
-  'Here we can see that the renewal is approved automatically when the risk score is low, and the broker gets an email straight away without anyone having to chase it.',
+  'Here we can see that the booking is confirmed automatically when the hall is free, and the organiser gets an email straight away without anyone having to chase it.',
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%' ]+/g, ' ').split(/\s+/).filter(Boolean);
@@ -21,7 +21,7 @@ describe('smart prompts', () => {
     }
   });
   it('drops leading filler and keeps the first sentence', () => {
-    expect(promptOf(PARAS[0])).toBe('Open PolicyCenter and create a new submission for Acme Logistics.');
+    expect(promptOf(PARAS[0])).toBe('Open TaskBoard and create a new list for the Riverside Book Club.');
   });
   it('cuts long sentences at a natural pause', () => {
     const p = promptOf(PARAS[4]);
@@ -43,9 +43,9 @@ describe('keywords', () => {
     expect(k).toContain('250,000');
     expect(k.some(x => x.startsWith('40%'))).toBe(true);
     const k2 = keywordsOf(PARAS[2]);
-    expect(k2).toContain('Guidewire Cloud');
+    expect(k2).toContain('Harbour Station');
     expect(k2.some(x => x.startsWith('15 minutes'))).toBe(true);
-    expect(k2.indexOf('Guidewire Cloud')).toBeLessThan(k2.findIndex(x => x.startsWith('15')));
+    expect(k2.indexOf('Harbour Station')).toBeLessThan(k2.findIndex(x => x.startsWith('15')));
   });
   it('returns nothing for empty text', () => {
     expect(keywordsOf('   ')).toEqual([]);

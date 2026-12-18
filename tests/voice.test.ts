@@ -24,8 +24,8 @@ function speak(f: Follower, text: string, every = 6) {
 
 describe('tokenizer', () => {
   it('splits compound words and keeps numbers as skippable positions', () => {
-    const t = tokenize('Open claimId CC-1001 on Kufri 2024.1');
-    expect(t.map(x => x.w)).toEqual(['open', 'claim', 'id', 'cc', '1001', 'on', 'kufri', '2024', '1']);
+    const t = tokenize('Open taskId TK-1001 on Juniper 2024.1');
+    expect(t.map(x => x.w)).toEqual(['open', 'task', 'id', 'tk', '1001', 'on', 'juniper', '2024', '1']);
     expect(t.filter(x => x.skip).map(x => x.w)).toEqual(['1001', '2024', '1']);
   });
   it('matches close words', () => {
@@ -87,8 +87,8 @@ describe('Follower', () => {
   });
 
   it('builds a vocabulary for the recogniser without numbers or duplicates', () => {
-    const f = new Follower('Open CC-1001 and open the claim');
-    expect(f.vocabulary().sort()).toEqual(['and', 'cc', 'claim', 'open', 'the']);
+    const f = new Follower('Open TK-1001 and open the task');
+    expect(f.vocabulary().sort()).toEqual(['and', 'open', 'task', 'the', 'tk']);
   });
 });
 

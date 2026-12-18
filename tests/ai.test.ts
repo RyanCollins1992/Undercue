@@ -12,11 +12,11 @@ const section = (patch: Partial<Section>): Section => ({ ...blankSection('Part 1
 
 const S = section({
   script: '<h3>Type the question</h3><p>This is RAG: it searches the trainer\'s documents.</p>',
-  points: '<ul><li><p><strong>Tech to mention:</strong> Python, Streamlit.</p></li><li><p>Answers come from release Kufri 2024.1 only</p><p>second line</p></li></ul>',
+  points: '<ul><li><p><strong>Tech to mention:</strong> Python, Streamlit.</p></li><li><p>Answers come from release Juniper 2024.1 only</p><p>second line</p></li></ul>',
   reminders: '<ul><li><p>Press Reset conversation first</p></li></ul>',
   actions: '<ul><li><p>Click Required fields</p></li></ul>',
 });
-const NEXT = section({ title: 'Part 2. The release rule', points: '<ul><li><p>Change the release to Kufri 2023.2</p></li></ul>' });
+const NEXT = section({ title: 'Part 2. The release rule', points: '<ul><li><p>Change the release to Juniper 2023.2</p></li></ul>' });
 
 /** A fake model that returns queued replies and records the requests. */
 function fake(replies: Array<Partial<ChatResponse> | Error>): AiProvider & { calls: ChatRequest[] } {
@@ -35,14 +35,14 @@ function fake(replies: Array<Partial<ChatResponse> | Error>): AiProvider & { cal
 
 const good = JSON.stringify({ paragraphs: [
   { text: 'First, press Reset conversation. This is RAG: it searches the trainer\'s documents.', sourceIds: ['S1', 'S5'] },
-  { text: 'It is built with Python and Streamlit, and answers come from release Kufri 2024.1 only.', sourceIds: ['S3', 'S4'] },
+  { text: 'It is built with Python and Streamlit, and answers come from release Juniper 2024.1 only.', sourceIds: ['S3', 'S4'] },
 ], notUsed: ['S6'], unsure: [] });
 
 describe('sources', () => {
   it('turns editor HTML into blocks, keeping list items whole and marking cues', () => {
     const b = htmlBlocks(S.script + S.points);
     expect(b[0]).toEqual({ text: 'Type the question', cue: true });
-    expect(b[3].text).toBe('Answers come from release Kufri 2024.1 only — second line');
+    expect(b[3].text).toBe('Answers come from release Juniper 2024.1 only — second line');
   });
   it('numbers items for the speakable task', () => {
     const items = buildSources('speakable', { section: S });
@@ -99,23 +99,23 @@ describe('validator', () => {
 describe('fact check', () => {
   const items = buildSources('speakable', { section: S });
   it('finds fact-bearing terms', () => {
-    expect(factTerms('Open CC-1001 on Kufri 2024.1 with claimId and the RAG tool in Python.')).toEqual(
-      expect.arrayContaining(['CC-1001', '2024.1', 'claimId', 'RAG', 'Python', 'Kufri']));
+    expect(factTerms('Open TK-1001 on Juniper 2024.1 with taskId and the RAG tool in Python.')).toEqual(
+      expect.arrayContaining(['TK-1001', '2024.1', 'taskId', 'RAG', 'Python', 'Juniper']));
   });
   it('passes a faithful rewrite', () => {
     const r = parseOutput(good, items);
     expect(r.ok && factCheck('speakable', r.value, items).clean).toBe(true);
   });
   it('flags invented numbers and product names in red', () => {
-    const r = parseOutput(JSON.stringify({ paragraphs: [{ text: 'It is 40% faster than Salesforce and runs on Kufri 2025.1.', sourceIds: ['S4'] }], notUsed: [], unsure: [] }), items);
+    const r = parseOutput(JSON.stringify({ paragraphs: [{ text: 'It is 40% faster than Zentrix and runs on Juniper 2025.1.', sourceIds: ['S4'] }], notUsed: [], unsure: [] }), items);
     const c = r.ok ? factCheck('speakable', r.value, items) : null;
-    expect(c!.paragraphs[0].added).toEqual(expect.arrayContaining(['40%', 'Salesforce', '2025.1']));
+    expect(c!.paragraphs[0].added).toEqual(expect.arrayContaining(['40%', 'Zentrix', '2025.1']));
     expect(c!.clean).toBe(false);
   });
   it('flags dropped facts, missing or fake citations', () => {
     const r = parseOutput(JSON.stringify({ paragraphs: [{ text: 'This searches the documents.', sourceIds: ['S42'] }, { text: 'Hello there.', sourceIds: [] }], notUsed: [], unsure: [] }), items);
     const c = factCheck('speakable', (r as { value: never }).value, items);
-    expect(c.missing).toEqual(expect.arrayContaining(['Python', 'Streamlit', 'Kufri', '2024.1', 'RAG']));
+    expect(c.missing).toEqual(expect.arrayContaining(['Python', 'Streamlit', 'Juniper', '2024.1', 'RAG']));
     expect(c.paragraphs[0].badIds).toEqual(['S42']);
     expect(c.paragraphs[1].noCitation).toBe(true);
   });

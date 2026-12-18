@@ -51,7 +51,7 @@ export function keywordsOf(text: string, max = 4): string[] {
     const isAcr = /^[A-Z][A-Z0-9&]{1,}$/.test(raw);
     const isCap = /^[A-Z][a-z]/.test(raw) && !sentenceStart(i) && !STOP.has(b);
     if (isNum || isAcr || isCap) {
-      // join runs of names: "Policy Center", "Guidewire Cloud"
+      // join runs of names: "Riverside Book Club", "Harbour Station"
       let j = i, phrase = raw;
       while (j + 1 < toks.length && !/[.,;:!?]$/.test(toks[j])) {
         const nxt = toks[j + 1].replace(/[)"”’'.,;:!?]+$/g, '');

@@ -41,7 +41,7 @@ Audio is **never recorded, saved or sent anywhere**. The recognised words are ke
 - The strip shows your pace through the script in words per minute.
 - It works in all three script views (full, smart prompts, keywords). In the short views the line for the paragraph you are speaking is highlighted.
 - `tests/voice-bench.test.ts` simulates presenters (misheard and dropped words, skipped sentences, asides, interruptions that contain script words, repeated phrases, re-reading). In every scenario the position never ran ahead of the speaker. Run it with `npx vitest run tests/voice-bench.test.ts --silent=false` to see the table. See [RESEARCH.md](RESEARCH.md) for the plan to compare sherpa-onnx with the same harness.
-- Product names, code identifiers and numbers (e.g. "ClaimCenter", "CC-1001", "2024.1") are often not in the model's vocabulary. Cue skips over them and keeps following on the surrounding words.
+- Product names, code identifiers and numbers (e.g. "TaskBoard", "TK-1001", "2024.1") are often not in the model's vocabulary. Cue skips over them and keeps following on the surrounding words.
 - It follows **English** only (US model; it works with Irish and UK accents but should be rehearsed).
 - If it loses your place, keep reading. It picks you up again after a few words. You can also scroll by hand.
 - It follows the **speaking script** field only. Sections that have no script (talking points only) are not followed.

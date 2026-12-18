@@ -57,10 +57,10 @@ try:
     check('low temperature and token cap', body['temperature'] <= 0.3 and body['max_tokens'] <= 1200)
     check('source wrapped in SOURCE tags', '<SOURCE>' in body['messages'][-1]['content'])
     chips = js(d, "return [...document.querySelectorAll('.ai-chip.bad')].map(e=>e.textContent)")
-    check('invented claim flagged in red', any('40%' in c and 'Salesforce' in c for c in chips), chips)
+    check('invented claim flagged in red', any('40%' in c and 'Zentrix' in c for c in chips), chips)
     # remove the invented sentence: the red flag should clear live
     ta = d.find_elements(By.CSS_SELECTOR, '.ai-para textarea')[0]
-    js(d, """const t=arguments[0]; const v=t.value.replace(' It is 40% faster than Salesforce.','');
+    js(d, """const t=arguments[0]; const v=t.value.replace(' It is 40% faster than Zentrix.','');
       const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set; set.call(t,v);
       t.dispatchEvent(new Event('input',{bubbles:true}));""", ta)
     time.sleep(0.4)
@@ -68,7 +68,7 @@ try:
     check('flag clears after editing the paragraph', not chips, chips)
     click(d, btn(d, 'Replace script')); time.sleep(1.8)
     after = [s for s in json.load(open(demo_file))['sections'] if s['title'] == title][0]
-    check('script replaced only after approval', after['script'] != before['script'] and 'Salesforce' not in after['script'], after['script'][:120])
+    check('script replaced only after approval', after['script'] != before['script'] and 'Zentrix' not in after['script'], after['script'][:120])
     check('undo banner shown', bool(d.find_elements(By.CSS_SELECTOR, '.ai-undo')))
     click(d, d.find_element(By.CSS_SELECTOR, '.ai-undo .btn')); time.sleep(1.8)
     undone = [s for s in json.load(open(demo_file))['sections'] if s['title'] == title][0]

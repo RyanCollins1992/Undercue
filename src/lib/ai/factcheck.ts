@@ -20,9 +20,9 @@ export function factTerms(text: string): string[] {
   const terms = new Set<string>();
   for (const m of text.matchAll(/\d+(?:[.,:]\d+)*%?/g)) terms.add(m[0].replace(/[.,]$/, ''));
   for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9]*(?:[-_./][A-Za-z0-9]+)+/g)) if (/\d|[_/]|[a-z][A-Z]/.test(m[0]) || m[0].includes('.')) terms.add(m[0].replace(/\.$/, ''));
-  for (const m of text.matchAll(/\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b/g)) terms.add(m[0]);   // camelCase, ClaimCenter
+  for (const m of text.matchAll(/\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b/g)) terms.add(m[0]);   // camelCase, TaskBoard
   for (const m of text.matchAll(/\b[A-Z]{2,}[A-Z0-9]*\b/g)) terms.add(m[0]);                                         // RAG, API, JSON
-  // Capitalised words that are not at the start of a sentence (Python, Streamlit, Kufri)
+  // Capitalised words that are not at the start of a sentence (Python, Streamlit, Juniper)
   for (const m of text.matchAll(/(?<![.!?]\s|^|["“(]\s?)\b[A-Z][a-z]{2,}\b/gm)) if (!COMMON_CAPS.has(m[0])) terms.add(m[0]);
   for (const m of text.matchAll(/["“]([^"”]{3,60})["”]/g)) terms.add(m[1]);
   return [...terms];
