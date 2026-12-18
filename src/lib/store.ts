@@ -6,6 +6,10 @@ import { invoke } from '@tauri-apps/api/core';
 import { Demo, mergePrefs, Prefs, validateDemo } from '../model';
 import { isTauri } from './platform';
 import { serialQueue } from './queue';
+import { applyMergePatch } from './mergePatch';
+
+/** Set when the native side has just repaired a damaged settings file. */
+export type PrefsNotice = 'restored' | 'reset';
 
 export interface Store {
   listDemos(): Promise<Demo[]>;
@@ -16,7 +20,10 @@ export interface Store {
   readPdf(id: string): Promise<Uint8Array>;
   copyPdf(from: string, to: string): Promise<void>;
   loadPrefs(): Promise<Prefs>;
-  savePrefs(p: Prefs): Promise<void>;
+  /** Applies a JSON merge patch to the saved settings and returns the result. */
+  updatePrefs(patch: Record<string, unknown>): Promise<Prefs>;
+  /** The repair notice from the last settings call in this window, once. */
+  takePrefsNotice(): PrefsNotice | null;
   dataDir(): Promise<string>;
 }
 
@@ -24,6 +31,13 @@ export interface Store {
 // Each window sends its calls through one queue so they still finish in the
 // order they were made (an older autosave can never overwrite a newer one).
 const queued = serialQueue();
+
+let prefsNotice: PrefsNotice | null = null;
+function prefsReply(raw: unknown): Prefs {
+  const reply = (raw && typeof raw === 'object' ? raw : {}) as { prefs?: unknown; notice?: unknown };
+  if (reply.notice === 'restored' || reply.notice === 'reset') prefsNotice = reply.notice;
+  return mergePrefs(reply.prefs);
+}
 
 const tauriStore: Store = {
   listDemos: () => queued(async () => {
@@ -43,8 +57,9 @@ const tauriStore: Store = {
     return new Uint8Array(buf);
   }),
   copyPdf: (fromId, toId) => queued(() => invoke('copy_source_pdf', { fromId, toId })),
-  loadPrefs: () => queued(async () => mergePrefs(await invoke('load_prefs'))),
-  savePrefs: (prefs) => queued(() => invoke('save_prefs', { prefs })),
+  loadPrefs: () => queued(async () => prefsReply(await invoke('load_prefs'))),
+  updatePrefs: (patch) => queued(async () => prefsReply(await invoke('update_prefs', { patch }))),
+  takePrefsNotice() { const n = prefsNotice; prefsNotice = null; return n; },
   dataDir: () => invoke<string>('data_dir'),
 };
 
@@ -67,7 +82,12 @@ const browserStore: Store = {
   async readPdf(id) { const b = pdfs.get(id); if (!b) throw new Error('No source PDF stored for this script'); return b; },
   async copyPdf(a, b) { const p = pdfs.get(a); if (p) pdfs.set(b, p); },
   async loadPrefs() { return mergePrefs(JSON.parse(localStorage.getItem(LS + 'prefs') || 'null')); },
-  async savePrefs(p) { localStorage.setItem(LS + 'prefs', JSON.stringify(p)); },
+  async updatePrefs(patch) {
+    const next = applyMergePatch(JSON.parse(localStorage.getItem(LS + 'prefs') || 'null'), patch);
+    localStorage.setItem(LS + 'prefs', JSON.stringify(next));
+    return mergePrefs(next);
+  },
+  takePrefsNotice: () => null,
   async dataDir() { return '(browser preview — data kept in this browser only)'; },
 };
 

@@ -53,7 +53,7 @@ pub fn run() {
             storage::read_source_pdf,
             storage::copy_source_pdf,
             storage::load_prefs,
-            storage::save_prefs,
+            storage::update_prefs,
             storage::data_dir,
             capture::set_capture_exclusion,
             capture::capture_status,

@@ -23,13 +23,15 @@ This document is written so that you or your IT/security team can check what Und
 All data is in `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` (local, not roaming):
 
 ```
-prefs.json               theme, teleprompter settings, window positions, shortcuts, progress per demonstration
+prefs.json               theme, teleprompter settings, window positions, shortcuts, progress per script
+prefs.json.bak           the previous settings, kept before each change
+prefs.damaged.json       only if a damaged settings file was found: a copy of it, kept for inspection
 demos\<id>\demo.json     presenter script and section structure (your edits)
 demos\<id>\source.pdf    exact copy of the imported PDF (never modified)
 EBWebView\               WebView2's own cache (created by Windows' web runtime)
 ```
 
-The Rust storage layer (`src-tauri/src/storage.rs`) only accepts demonstration ids made of letters, digits and `-`. A crafted id cannot reach files outside this folder, and a unit test covers this. Writes go to a temporary file first and are then renamed, so a crash cannot leave a half-written file. Every file read is validated and repaired (`validateDemo` in `src/model.ts`) before use.
+The Rust storage layer (`src-tauri/src/storage.rs`) only accepts demonstration ids made of letters, digits and `-`. A crafted id cannot reach files outside this folder, and a unit test covers this. Writes go to a temporary file first and are then renamed, so a crash cannot leave a half-written file. Every file read is validated and repaired (`validateDemo` in `src/model.ts`) before use. Settings changes are sent as a JSON merge patch (only what changed) and applied to the saved settings under a lock, so the two windows never undo each other's changes. If `prefs.json` is damaged, Undercue keeps a copy as `prefs.damaged.json`, puts back `prefs.json.bak` (or the defaults if there is no good copy), and tells you.
 
 Data is **not encrypted** at rest. It is protected by your Windows account and any disk encryption (e.g. BitLocker) on the laptop. Do not import PDFs your company would not allow on that laptop.
 
@@ -41,7 +43,7 @@ Tauri grants each window only the core and plugin permissions listed in `src-tau
 - **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
 - **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Undercue's own teleprompter window.
 - **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, validated in Rust with a unit test), `ai_log` (local log, no text unless you opt in).
-- **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `save_prefs`, `data_dir`, `set_capture_exclusion`.
+- **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `update_prefs`, `data_dir`, `set_capture_exclusion`.
 
 No file-system, shell, HTTP, opener, updater or clipboard plugins are included. The single-instance plugin has no JavaScript API and needs no capability.
 

@@ -16,6 +16,8 @@
 | Meeting Mode (unit) | `npm test` | Smart prompts and keywords use only script words, in order (filler removed, long sentences cut at a pause, names and numbers kept); webcam placement on high-DPI, negative-coordinate and small monitors |
 | Voice-following benchmark | `npx vitest run tests/voice-bench.test.ts --silent=false` | Simulated presenters: clean read, 15% misheard + 8% dropped words, skipped sentence, aside then resume (reports Off script), interruption containing script words, repeated phrases, re-reading, jumping ahead; prints a table (final position, lag, words ahead of the speaker, backward jumps) |
 | Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Script ids cannot escape the data folder; the AI gateway accepts loopback http addresses only; saving replaces a file whole and leaves no temporary files, even when it fails; eight threads saving the same file at once leave one writer's complete content; the library skips folders with bad names and damaged files |
+| Settings changes (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | JSON merge patch matches every RFC 7396 example; two threads changing different settings 50 times each keep every last change; the previous settings are kept as a backup; a damaged file is copied aside and replaced by the backup, or by the defaults when there is none (including a file that is valid JSON but not an object); a missing file is not an error |
+| Settings changes (unit) | `npm test` | Only the settings that changed are sent; removed keys are sent as null and arrays whole; two windows changing settings at the same time keep both changes; one window's changes apply in order; nothing is written when nothing changed |
 | Storage order (unit) | `npm test` | Each window's file calls finish in the order they were made, one at a time, even when an earlier call is slower; a failed call doesn't block the next; separate windows don't wait for each other |
 | End-to-end (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
 
@@ -64,6 +66,8 @@ The app was built and tested on Linux. These need a real Windows 10/11 machine:
 | Global hotkeys while Teams has focus | Ctrl+Alt+PgDn / PgUp / H with Teams focused |
 | Hotkey conflicts with company tools | A warning appears in the teleprompter's Display panel if a hotkey is taken |
 | Large PDF doesn't freeze the teleprompter | Open Meeting Mode, then import a large PDF (100 MB or more) in the main window. While it is being saved, press the panic hotkey (Ctrl+Alt+H): the teleprompter hides at once |
+| Settings from both windows are kept | With the teleprompter open, move it and change the theme in the main window at the same moment. Restart Undercue: both changes are still there |
+| Damaged settings file | Close Undercue, replace `prefs.json` in the data folder with a few random characters, then start it: a message says the last good copy was put back, and `prefs.damaged.json` holds the damaged file |
 | Only one copy runs | Start Undercue, minimise it, start it again: the first window comes back to the front and only one `undercue.exe` remains |
 | Clean uninstall | Settings → Apps → Undercue → Uninstall, then check `%LOCALAPPDATA%` |
 | AI assistant with a real model | Install Ollama, `ollama pull phi4-mini`, run `npm run eval:ai`, then try ✦ on your demo plan |
