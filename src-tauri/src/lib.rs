@@ -5,6 +5,8 @@
 //!     per-user application data folder (no other file system access),
 //!   * makes the app exit cleanly when the main window is closed, so nothing
 //!     keeps running in the background,
+//!   * allows only one copy to run: opening it again focuses the running copy
+//!     (single-instance plugin; a named mutex and a window message, no network),
 //!   * registers the global-shortcut plugin (used only for the hotkeys the
 //!     user configures in the app),
 //!   * decides web permissions itself: the microphone is allowed only for the
@@ -27,7 +29,18 @@ mod storage;
 use tauri::Manager;
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    // One copy at a time. Opening Undercue again brings the running copy to the
+    // front instead of starting a second one that would compete for the same
+    // hotkeys and files. It must be the first plugin registered. The new
+    // launch's arguments are not used or logged.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        focus_main(app);
+    }));
+
+    builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(capture::CaptureWanted::default())
         .manage(safety::Safety::default())
@@ -81,4 +94,15 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running Undercue");
+}
+
+/// Show, restore and focus the main window. Errors are ignored: if the window
+/// can't be brought forward, the running copy simply stays where it is.
+#[cfg(desktop)]
+fn focus_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
 }

@@ -14,7 +14,7 @@ This document is written so that you or your IT/security team can check what Und
 | Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered by Undercue's native code as soon as the main window has loaded, and stay registered while Undercue is running, so the presenter can always hide the script or get the mouse back. Undercue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
 | Files | Undercue reads only the PDF you choose in the file picker or drag into the window. It writes only inside its own data folder. |
 | Administrator rights | Not needed (per-user installer). |
-| Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. |
+| Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. Only one copy runs at a time: opening Undercue again brings the running copy forward and the new launch exits. This uses a named mutex and a small invisible window that receives a message from the second launch (`WM_COPYDATA`); the new launch's command-line arguments are ignored. |
 | Microsoft Teams | Not accessed. Undercue does not read meetings, messages, audio, video or accounts. |
 | Remote code | None. All code ships in the installer. Nothing is downloaded or evaluated at runtime (`isEvalSupported: false` for pdf.js; the CSP has no `unsafe-eval`). |
 
@@ -43,7 +43,7 @@ Tauri grants each window only the core and plugin permissions listed in `src-tau
 - **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, validated in Rust with a unit test), `ai_log` (local log, no text unless you opt in).
 - **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `save_prefs`, `data_dir`, `set_capture_exclusion`.
 
-No file-system, shell, HTTP, opener, updater or clipboard plugins are included.
+No file-system, shell, HTTP, opener, updater or clipboard plugins are included. The single-instance plugin has no JavaScript API and needs no capability.
 
 **Web permissions** (`on_permission_request`): microphone is allowed for the `prompter` window only; everything else (camera, location, notifications, clipboard read, sensors, MIDI, file system access…) is denied for every window.
 

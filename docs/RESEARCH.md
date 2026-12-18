@@ -22,7 +22,7 @@ This report covers five repositories reviewed for Meeting Mode. **No code was co
 **plugins-workspace:**
 - `window-state` would save and restore window positions automatically. Undercue already does this, with per-mode layouts (normal, compact, Meeting Mode) and an "is it still on a connected monitor?" check. Adding the plugin would *add* a dependency without removing code, so it was not adopted.
 - `positioner` offers fixed spots (top-centre, tray-relative). Undercue needs "under the webcam of a chosen monitor, with a margin", which takes about 15 lines (`src/lib/placement.ts`, unit tested), so it was not adopted.
-- `single-instance` **is recommended** (next steps): two copies of Undercue running at once would compete for the same hotkeys.
+- `single-instance` **is now used** (Stage 2 in [PLAN.md](PLAN.md)): two copies of Undercue running at once would compete for the same hotkeys.
 
 ## Screen-capture protection
 
