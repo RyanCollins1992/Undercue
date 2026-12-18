@@ -40,7 +40,8 @@ pub struct Report {
     pub status: &'static str,
     /// Technical detail for the settings panel (error code, reason), if any.
     pub detail: Option<String>,
-    /// True when a periodic check found protection missing and put it back.
+    /// True when a periodic check found protection missing, applied it again,
+    /// and the status changed as a result. Never true for a repeat of the same state.
     pub reapplied: bool,
 }
 
@@ -69,16 +70,30 @@ pub fn capture_status(window: WebviewWindow) -> Report {
 /// Re-apply protection if it is wanted and not currently active.
 pub fn reassert(window: &WebviewWindow) -> Report {
     let wanted = window.app_handle().state::<CaptureWanted>().0.load(Ordering::SeqCst);
+    reassert_with(wanted, || imp::read(window), || imp::apply(window, true))
+}
+
+/// Statuses that applying protection again cannot improve: it is active
+/// ("excluded"), as good as this Windows version allows ("masked"), as good as
+/// macOS allows ("limited"), or not available at all ("unsupported").
+fn is_settled(status: &str) -> bool {
+    matches!(status, "excluded" | "masked" | "limited" | "unsupported")
+}
+
+/// The decision behind `reassert`, kept free of window handles so every case
+/// can be tested on any operating system. `read` reports the current state;
+/// `apply` turns protection on and reports the result.
+fn reassert_with(wanted: bool, read: impl FnOnce() -> Report, apply: impl FnOnce() -> Report) -> Report {
     if !wanted {
         return Report::new("off");
     }
-    let now = imp::read(window);
-    if now.status == "excluded" || now.status == "limited" || now.status == "unsupported" {
-        return now;
+    let before = read();
+    if is_settled(before.status) {
+        return before;
     }
-    let mut r = imp::apply(window, true);
-    r.reapplied = true;
-    r
+    let mut after = apply();
+    after.reapplied = after.status != before.status;
+    after
 }
 
 #[cfg(windows)]
@@ -120,7 +135,7 @@ mod imp {
         if unsafe { GetWindowDisplayAffinity(hwnd, &mut a) } != 0 { Ok(a) } else { Err(unsafe { GetLastError() }) }
     }
 
-    fn classify(a: u32) -> Report {
+    pub(super) fn classify(a: u32) -> Report {
         match a {
             WDA_EXCLUDEFROMCAPTURE => Report::new("excluded"),
             WDA_MONITOR => Report::with("masked", "Windows reports WDA_MONITOR (Windows 10 before version 2004?)"),
@@ -190,5 +205,94 @@ mod imp {
     pub fn read(_window: &tauri::WebviewWindow) -> Report { Report::new("unsupported") }
     pub fn apply(_window: &tauri::WebviewWindow, enabled: bool) -> Report {
         Report::new(if enabled { "unsupported" } else { "off" })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{reassert_with, Report};
+    use std::cell::Cell;
+
+    const ALL: [&str; 6] = ["excluded", "masked", "limited", "off", "failed", "unsupported"];
+
+    /// Runs the decision with a fake window: `current` is what a read reports,
+    /// `after` what applying protection reports. Returns the report and whether
+    /// protection was applied.
+    fn run(wanted: bool, current: &'static str, after: &'static str) -> (Report, bool) {
+        let applied = Cell::new(false);
+        let report = reassert_with(
+            wanted,
+            || Report::with(current, "read"),
+            || { applied.set(true); Report::with(after, "applied") },
+        );
+        (report, applied.get())
+    }
+
+    #[test]
+    fn not_wanted_reports_off_and_touches_nothing() {
+        for current in ALL {
+            let (report, applied) = run(false, current, "excluded");
+            assert_eq!(report, Report::new("off"), "current {current}");
+            assert!(!applied, "current {current}");
+        }
+    }
+
+    #[test]
+    fn settled_statuses_are_left_alone() {
+        // "masked" is the best older Windows can do: re-applying it every few
+        // seconds changes nothing and used to repeat a warning (review R10).
+        for current in ["excluded", "masked", "limited", "unsupported"] {
+            let (report, applied) = run(true, current, "excluded");
+            assert!(!applied, "current {current}");
+            assert_eq!(report, Report::with(current, "read"));
+            assert!(!report.reapplied);
+        }
+    }
+
+    #[test]
+    fn lost_protection_is_applied_again() {
+        for current in ["off", "failed"] {
+            for after in ALL {
+                let (report, applied) = run(true, current, after);
+                assert!(applied, "current {current}");
+                assert_eq!(report.status, after);
+                assert_eq!(report.detail.as_deref(), Some("applied"));
+                // A notice only when something actually changed.
+                assert_eq!(report.reapplied, after != current, "current {current}, after {after}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_combination_is_covered() {
+        // The whole table: never applies when not wanted or settled, always
+        // applies otherwise, and never claims a change that didn't happen.
+        for wanted in [false, true] {
+            for current in ALL {
+                for after in ALL {
+                    let (report, applied) = run(wanted, current, after);
+                    let should_apply = wanted && matches!(current, "off" | "failed");
+                    assert_eq!(applied, should_apply, "wanted {wanted}, current {current}");
+                    if report.reapplied {
+                        assert!(applied && report.status != current);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::imp::classify;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WDA_EXCLUDEFROMCAPTURE, WDA_MONITOR, WDA_NONE};
+
+    #[test]
+    fn affinity_values_map_to_statuses() {
+        assert_eq!(classify(WDA_EXCLUDEFROMCAPTURE).status, "excluded");
+        assert_eq!(classify(WDA_EXCLUDEFROMCAPTURE).detail, None, "Protected shows no error code");
+        assert_eq!(classify(WDA_MONITOR).status, "masked");
+        assert_eq!(classify(WDA_NONE).status, "off");
+        assert_eq!(classify(0x42).status, "failed");
     }
 }
