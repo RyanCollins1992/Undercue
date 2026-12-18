@@ -10,6 +10,8 @@
 //!   off from the keyboard. Showing the window always switches it off.
 //! * The main window offers the same actions as buttons (fallback if another
 //!   app has taken a hotkey).
+//! * Showing the window or switching click-through never keeps the keyboard
+//!   focus away from the meeting app (see `keeping_focus`).
 
 use serde::Serialize;
 use std::sync::Mutex;
@@ -70,6 +72,69 @@ fn broadcast(app: &AppHandle) {
     let _ = app.emit(EVENT, state(app));
 }
 
+/// Runs `f`, which shows the teleprompter or changes its window style, and makes
+/// sure it doesn't keep the keyboard focus it may have taken from another
+/// program. On Windows the window library re-shows the window with `SW_SHOW`
+/// after such changes, which activates it whenever Windows allows. If that took
+/// the focus away from the meeting app, the focus goes straight back, so a key
+/// held to unmute (Space) still reaches the meeting app. Must run on the main
+/// thread, where the window library applies changes immediately; hotkey handlers
+/// and synchronous commands both do.
+fn keeping_focus<T>(w: &tauri::WebviewWindow, f: impl FnOnce() -> T) -> T {
+    let before = focus::foreground();
+    let out = f();
+    focus::give_back_if_taken(before, w);
+    out
+}
+
+/// Whether to hand the focus back: the teleprompter is now in front, and the
+/// window that was in front before belongs to another program. If it was one of
+/// Undercue's own windows, the presenter was using Undercue, so nothing changes.
+/// Handles are plain numbers here so every case can be tested on any system.
+fn should_give_back(before: isize, after: isize, prompter: isize, before_is_ours: bool) -> bool {
+    before != 0 && prompter != 0 && after == prompter && before != prompter && !before_is_ours
+}
+
+#[cfg(windows)]
+mod focus {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow};
+
+    pub fn foreground() -> isize {
+        unsafe { GetForegroundWindow() as isize }
+    }
+
+    fn handle(w: &tauri::WebviewWindow) -> isize {
+        match w.window_handle().map(|h| h.as_raw()) {
+            Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
+            _ => 0,
+        }
+    }
+
+    fn ours(hwnd: isize) -> bool {
+        let mut pid: u32 = 0;
+        unsafe {
+            GetWindowThreadProcessId(hwnd as HWND, &mut pid);
+            pid != 0 && pid == GetCurrentProcessId()
+        }
+    }
+
+    pub fn give_back_if_taken(before: isize, w: &tauri::WebviewWindow) {
+        if super::should_give_back(before, foreground(), handle(w), before != 0 && ours(before)) {
+            // Allowed: Undercue is the foreground process at this point.
+            unsafe { SetForegroundWindow(before as HWND) };
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod focus {
+    pub fn foreground() -> isize { 0 }
+    pub fn give_back_if_taken(_before: isize, _w: &tauri::WebviewWindow) {}
+}
+
 fn set_click_through_inner(app: &AppHandle, enabled: bool) -> Result<bool, String> {
     let s = app.state::<Safety>();
     {
@@ -78,7 +143,7 @@ fn set_click_through_inner(app: &AppHandle, enabled: bool) -> Result<bool, Strin
             return Err("Click-through needs its keyboard shortcut, so you can always switch it off. That shortcut is not available (another app may be using it).".into());
         }
         if let Some(w) = app.get_webview_window(PROMPTER) {
-            w.set_ignore_cursor_events(enabled).map_err(|e| e.to_string())?;
+            keeping_focus(&w, || w.set_ignore_cursor_events(enabled)).map_err(|e| e.to_string())?;
         } else if enabled {
             return Err("The teleprompter is not open.".into());
         }
@@ -98,8 +163,11 @@ fn visibility(app: &AppHandle, action: &str) -> Result<bool, String> {
         capture::reassert(&w);
         let _ = set_click_through_inner(app, false);
         let _ = w.emit_to(PROMPTER, "cue-blank", false);
-        w.show().map_err(|e| e.to_string())?;
-        let _ = w.set_always_on_top(true);
+        keeping_focus(&w, || -> Result<(), String> {
+            w.show().map_err(|e| e.to_string())?;
+            let _ = w.set_always_on_top(true);
+            Ok(())
+        })?;
     } else {
         // blank the script first, then hide; the hide does not wait for the page
         let _ = w.emit_to(PROMPTER, "cue-blank", true);
@@ -175,4 +243,33 @@ pub fn safety_state(app: AppHandle) -> SafetyState {
 pub fn on_prompter_closed(app: &AppHandle) {
     app.state::<Safety>().inner.lock().unwrap().click_through = false;
     broadcast(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_give_back;
+
+    const MEETING: isize = 100; // another program's window, e.g. Teams
+    const MAIN: isize = 200; // Undercue's main window
+    const PROMPTER: isize = 300;
+
+    #[test]
+    fn focus_taken_from_another_program_goes_back() {
+        assert!(should_give_back(MEETING, PROMPTER, PROMPTER, false));
+    }
+
+    #[test]
+    fn focus_is_left_alone_otherwise() {
+        // Windows kept the meeting app in front: nothing to do.
+        assert!(!should_give_back(MEETING, MEETING, PROMPTER, false));
+        // The presenter was in Undercue's main window (opening Meeting Mode).
+        assert!(!should_give_back(MAIN, PROMPTER, PROMPTER, true));
+        // The teleprompter already had the focus.
+        assert!(!should_give_back(PROMPTER, PROMPTER, PROMPTER, true));
+        // No window was in front before, or the teleprompter handle is unknown.
+        assert!(!should_give_back(0, PROMPTER, PROMPTER, false));
+        assert!(!should_give_back(MEETING, 0, 0, false));
+        // Something else came to the front: not the teleprompter's doing.
+        assert!(!should_give_back(MEETING, 400, PROMPTER, false));
+    }
 }
