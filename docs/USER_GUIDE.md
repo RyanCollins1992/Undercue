@@ -1,13 +1,13 @@
 # User guide
 
-## 1. Import a demonstration
+## 1. Add a script
 
 1. Open **Undercue**.
-2. Click **Import PDF**, or drag a PDF into the window.
+2. Click **New blank** to type your own script, or **Import PDF** (or drag a PDF into the window) to start from a document.
 3. Undercue reads the PDF on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
 4. The editor opens. Check anything marked with an amber **review** note.
 
-Each demonstration keeps its own script and sections. The original PDF is stored separately and is never modified.
+Each script keeps its own sections. The original PDF is stored separately and is never modified.
 
 **Name:** Undercue uses the PDF's title. If the title is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
 
@@ -22,7 +22,7 @@ Each demonstration keeps its own script and sections. The original PDF is stored
 | "Do / You should see / Say / How it works" tables | Each row becomes an action cue (▸) in the script, followed by the words to say. The action plus "You should see" goes to Actions, and "How it works" goes to Key points |
 | "Tech to mention:", "Guardrail to name:" … | Key points, with any quoted wording moved into the script |
 | "Watch out for", "Remember", "Make sure" … | Important reminders |
-| Sentences starting with Click, Open, Type, Navigate… | Demonstration actions |
+| Sentences starting with Click, Open, Type, Navigate… | Actions |
 | "Next, let's…" / "Moving on…" | Transition |
 | Cheat sheets, tough questions, checklists, "At a glance", troubleshooting | **Reference** sections. They are kept out of the run-through and open from the teleprompter's 📖 menu |
 | Images, figures, tables | A note to check the page, plus "Refer to Figure N" reminders |
@@ -53,7 +53,7 @@ You see exactly what will be sent. Every suggested paragraph shows where it came
 Click **Start teleprompter** (or **Present** on the library card).
 
 **Expanded mode** shows:
-- the progress tracker (click any segment to jump), the section number and title (click for a jump list and *Restart demonstration*), and the planned minutes;
+- the progress tracker (click any segment to jump), the section number and title (click for a jump list and *Restart from the beginning*), and the planned minutes;
 - **Focus / Presenter / Full** modes:
   - *Focus*: only the speaking script.
   - *Presenter*: the script, plus Don't-forget reminders and Do actions.
@@ -100,11 +100,11 @@ These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts.
 
 ## 5. Library
 
-On a demonstration card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and stored PDF) and Delete (asks first).
+On a script card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and stored PDF) and Delete (asks first).
 
-## 6. Before a live demo
+## 6. Before you present
 
-1. Open the demonstration and read every amber review flag.
+1. Open the script and read every amber review flag.
 2. Do the screen-sharing test in [SCREEN_SHARING.md](SCREEN_SHARING.md).
 3. If you use voice following, rehearse a full run with it switched on, with Teams open and using the same microphone.
 4. Rehearse once with the teleprompter, Next/Prev hotkeys and the window where you want it, then **lock** it.
