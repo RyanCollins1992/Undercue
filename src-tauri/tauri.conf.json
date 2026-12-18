@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cue",
+  "productName": "Undercue",
   "version": "1.0.0",
-  "identifier": "com.cue.teleprompter",
+  "identifier": "io.github.ryancollins1992.undercue",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Cue",
+        "title": "Undercue",
         "url": "index.html",
         "width": 1180,
         "height": 780,
@@ -45,9 +45,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
-    "publisher": "Cue",
-    "shortDescription": "Offline floating presenter teleprompter",
-    "longDescription": "Cue turns demonstration-plan PDFs into presenter scripts and shows them in a discreet floating window. Works fully offline.",
+    "publisher": "Ryan Collins",
+    "shortDescription": "Free, offline floating teleprompter",
+    "longDescription": "Undercue keeps your script in a small window on top of everything else while you speak: on video calls, in talks, lessons and recordings. Works fully offline.",
     "category": "Productivity",
     "icon": [
       "icons/32x32.png",

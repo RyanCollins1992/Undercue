@@ -195,7 +195,7 @@ function Shell() {
       <header className="topbar">
         <button className="brand" onClick={() => setRoute({ name: 'home' })} aria-label="Library">
           <span className="logo" aria-hidden="true"><span /></span>
-          <span>Cue</span>
+          <span>Undercue</span>
         </button>
         <div className="topbar-spacer" />
         <button className="icon-btn" title={prefs.theme === 'dark' ? 'Light theme' : 'Dark theme'}

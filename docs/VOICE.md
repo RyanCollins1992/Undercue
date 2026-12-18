@@ -7,13 +7,13 @@ Voice following listens to you through the microphone and keeps your place in th
 ## Turning it on
 
 1. In the teleprompter, click the **microphone** button (footer in expanded mode, header in compact mode), or press **Ctrl + Alt + V**.
-2. The first time, Cue explains what it does. Click **Start listening**.
-3. A red dot and a strip above the footer show that Cue is listening. If "Show what Cue hears" is on (Display panel), the strip shows the last words recognised, which is useful while rehearsing.
+2. The first time, Undercue explains what it does. Click **Start listening**.
+3. A red dot and a strip above the footer show that Undercue is listening. If "Show what Undercue hears" is on (Display panel), the strip shows the last words recognised, which is useful while rehearsing.
 4. Click the microphone again, press Ctrl + Alt + V, or hide the teleprompter to stop. The microphone is released immediately.
 
-**Pause:** Ctrl + Alt + P pauses following while you keep talking, e.g. to answer a question. Resume and Cue carries on from where you were, ignoring what was said while paused.
+**Pause:** Ctrl + Alt + P pauses following while you keep talking, e.g. to answer a question. Resume and Undercue carries on from where you were, ignoring what was said while paused.
 
-Auto-scroll is switched off while voice following is on. Auto-scroll has its own optional *pause when I stop talking*, which uses microphone volume only (see the user guide). Scrolling by hand always wins: Cue waits a few seconds before it scrolls again.
+Auto-scroll is switched off while voice following is on. Auto-scroll has its own optional *pause when I stop talking*, which uses microphone volume only (see the user guide). Scrolling by hand always wins: Undercue waits a few seconds before it scrolls again.
 
 ## How it works
 
@@ -29,19 +29,19 @@ Audio is **never recorded, saved or sent anywhere**. The recognised words are ke
 ## Permissions and privacy
 
 - Microphone access is granted **only to the teleprompter window** (`on_permission_request` in `src-tauri/src/lib.rs`). Camera, location, notifications and every other web permission are **always denied** for all windows.
-- Cue only opens the microphone after you click Start listening. Windows shows its microphone-in-use icon in the taskbar while Cue is listening.
-- Windows must allow desktop apps to use the microphone: **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**. On a managed laptop this may be controlled by IT. If it is blocked, Cue shows a clear message and the rest of the app works as normal.
-- Teams and Cue can use the same microphone at the same time (Windows shared audio mode).
-- On first use, the Vosk engine caches the unpacked model (about 40 MB) in the app's own WebView storage under `%LOCALAPPDATA%\com.cue.teleprompter\EBWebView` so it starts faster next time. It is removed with the app data.
+- Undercue only opens the microphone after you click Start listening. Windows shows its microphone-in-use icon in the taskbar while Undercue is listening.
+- Windows must allow desktop apps to use the microphone: **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**. On a managed laptop this may be controlled by IT. If it is blocked, Undercue shows a clear message and the rest of the app works as normal.
+- Teams and Undercue can use the same microphone at the same time (Windows shared audio mode).
+- On first use, the Vosk engine caches the unpacked model (about 40 MB) in the app's own WebView storage under `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\EBWebView` so it starts faster next time. It is removed with the app data.
 
 ## Accuracy and limits
 
-- Choose the microphone in the teleprompter's display settings (⚙ in Meeting Mode). A headset works best. If the chosen microphone is unplugged, Cue uses the system default.
-- If you step away from the script (a question, an aside), the strip says **Off script** and Cue holds your place until you come back to it.
+- Choose the microphone in the teleprompter's display settings (⚙ in Meeting Mode). A headset works best. If the chosen microphone is unplugged, Undercue uses the system default.
+- If you step away from the script (a question, an aside), the strip says **Off script** and Undercue holds your place until you come back to it.
 - The strip shows your pace through the script in words per minute.
 - It works in all three script views (full, smart prompts, keywords). In the short views the line for the paragraph you are speaking is highlighted.
 - `tests/voice-bench.test.ts` simulates presenters (misheard and dropped words, skipped sentences, asides, interruptions that contain script words, repeated phrases, re-reading). In every scenario the position never ran ahead of the speaker. Run it with `npx vitest run tests/voice-bench.test.ts --silent=false` to see the table. See [RESEARCH.md](RESEARCH.md) for the plan to compare sherpa-onnx with the same harness.
-- Product names, code identifiers and numbers (e.g. "TaskBoard", "TK-1001", "2024.1") are often not in the model's vocabulary. Cue skips over them and keeps following on the surrounding words.
+- Product names, code identifiers and numbers (e.g. "TaskBoard", "TK-1001", "2024.1") are often not in the model's vocabulary. Undercue skips over them and keeps following on the surrounding words.
 - It follows **English** only (US model; it works with Irish and UK accents but should be rehearsed).
 - If it loses your place, keep reading. It picks you up again after a few words. You can also scroll by hand.
 - It follows the **speaking script** field only. Sections that have no script (talking points only) are not followed.
@@ -55,6 +55,6 @@ The English model (about 40 MB) is **downloaded at build time only** by `scripts
 
 ## What was tested
 
-Tested in Chromium (the same engine as WebView2) under Cue's production security policy, with all external network requests blocked. A synthetic voice (espeak-ng) played the Opening and Part 1 scripts of a real demo plan through a fake microphone. Cue followed both sections to the end and made the Next button glow. It never changed section, and it skipped the ▸ cue lines in Part 1.
+Tested in Chromium (the same engine as WebView2) under Undercue's production security policy, with all external network requests blocked. A synthetic voice (espeak-ng) played the Opening and Part 1 scripts of a real demo plan through a fake microphone. Undercue followed both sections to the end and made the Next button glow. It never changed section, and it skipped the ▸ cue lines in Part 1.
 
 The pipeline test used a similar Vosk English model available offline in the build environment, because the official model's download site was not reachable there. **Not yet tested:** the official model, a real microphone, real voices and accents, and the Windows microphone permission flow. Rehearse with it before relying on it live.

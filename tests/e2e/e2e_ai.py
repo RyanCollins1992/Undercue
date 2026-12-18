@@ -9,9 +9,9 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.file_detector import UselessFileDetector
 
-APP = os.environ.get('CUE_APP', os.path.join(os.path.dirname(__file__), '../../src-tauri/target/debug/cue'))
+APP = os.environ.get('CUE_APP', os.path.join(os.path.dirname(__file__), '../../src-tauri/target/debug/undercue'))
 SAMPLE = os.environ.get('CUE_SAMPLE_PDF', os.path.join(os.path.dirname(__file__), '../fixtures/three-sections.pdf'))
-DATA = os.path.expanduser('~/.local/share/com.cue.teleprompter')
+DATA = os.path.expanduser('~/.local/share/io.github.ryancollins1992.undercue')
 LOG = os.environ.get('FAKE_LOG', '/tmp/fake_ollama_requests.jsonl')
 SHOTS = os.environ.get('CUE_SHOTS')
 results = []

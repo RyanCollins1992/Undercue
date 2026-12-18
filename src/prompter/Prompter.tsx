@@ -455,7 +455,7 @@ export function Prompter() {
       </label>
       {!safety?.clickRegistered && isTauri() && <p className="p-note warn">Click-through is unavailable because {prettyAccel(sc.clickThrough)} could not be registered. Choose another shortcut in Settings.</p>}
       {ctError && <p className="p-note warn">{ctError}</p>}
-      {safety && !safety.panicRegistered && isTauri() && <p className="p-note warn">The panic hotkey {prettyAccel(sc.toggleVisible)} is not available. Use the hide button here or in the main Cue window.</p>}
+      {safety && !safety.panicRegistered && isTauri() && <p className="p-note warn">The panic hotkey {prettyAccel(sc.toggleVisible)} is not available. Use the hide button here or in the main Undercue window.</p>}
     </>
   );
 
@@ -523,7 +523,7 @@ export function Prompter() {
             <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => savePrompter(p => { p.prompter.showTimer = e.target.checked; })} />Show timer</label>
             <div className="p-panel-sep" />
             {deviceAndSafety()}
-            <p className="p-note">Cue reopens Meeting Mode where you left it. Drag the top bar to move it, or the corner to resize.</p>
+            <p className="p-note">Undercue reopens Meeting Mode where you left it. Drag the top bar to move it, or the corner to resize.</p>
             <p className="p-note">Keys: {prettyAccel(sc.toggleVisible)} hide/show · {prettyAccel(sc.next)} / {prettyAccel(sc.previous)} next/previous · {prettyAccel(sc.cycleDensity)} script view · {prettyAccel(sc.toggleVoice)} voice · {prettyAccel(sc.togglePause)} pause · {prettyAccel(sc.scrollDown)} / {prettyAccel(sc.scrollUp)} scroll.</p>
             {shortcutIssue && <p className="p-note warn">{shortcutIssue}</p>}
           </Panel>
@@ -673,7 +673,7 @@ export function Prompter() {
           <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => savePrompter(p => { p.prompter.showTimer = e.target.checked; })} />Show timer</label>
           <label className="p-check"><input type="checkbox" checked={pp.pauseOnHover} onChange={e => savePrompter(p => { p.prompter.pauseOnHover = e.target.checked; })} />Auto-scroll: pause while the pointer is over the text</label>
           <label className="p-check"><input type="checkbox" checked={pp.pauseOnSilence} onChange={e => savePrompter(p => { p.prompter.pauseOnSilence = e.target.checked; })} />Auto-scroll: pause when I stop talking (microphone volume only)</label>
-          <label className="p-check"><input type="checkbox" checked={pp.showHeard} onChange={e => savePrompter(p => { p.prompter.showHeard = e.target.checked; })} />Voice following: show what Cue hears</label>
+          <label className="p-check"><input type="checkbox" checked={pp.showHeard} onChange={e => savePrompter(p => { p.prompter.showHeard = e.target.checked; })} />Voice following: show what Undercue hears</label>
           <div className="p-panel-sep" />
           {deviceAndSafety()}
           {shortcutIssue && <p className="p-note warn">{shortcutIssue}</p>}
@@ -690,7 +690,7 @@ function VoiceStrip({ voice, show, nextKey, hasNext, pauseKey }: { voice: Return
   if (voice.state === 'listening' && voice.paused) return (
     <div className="p-voice paused">
       <button className="p-icon" onClick={() => voice.setPaused(false)} title="Resume following"><Icon name="play" size={13} /></button>
-      <span>Paused. Cue is not following you{pauseKey ? ` (${pauseKey} to resume)` : ''}</span>
+      <span>Paused. Undercue is not following you{pauseKey ? ` (${pauseKey} to resume)` : ''}</span>
     </div>
   );
   if (voice.state === 'error') return <div className="p-voice error"><Icon name="alert" size={13} /><span>{voice.message}</span></div>;
@@ -721,7 +721,7 @@ function VoiceConsent({ onCancel, onStart }: { onCancel: () => void; onStart: ()
   return (
     <Panel onClose={onCancel} title="Voice following">
       <div className="p-voice-info">
-        <p>Cue listens through your microphone and follows your place in the <b>speaking script</b>: words you have said fade, and the next line stays in view.</p>
+        <p>Undercue listens through your microphone and follows your place in the <b>speaking script</b>: words you have said fade, and the next line stays in view.</p>
         <ul>
           <li><b>Offline:</b> speech is recognised on this computer. Audio is never recorded, saved or sent anywhere.</li>
           <li>It only listens while the microphone button is on. Windows shows its microphone icon while it does.</li>
@@ -781,7 +781,7 @@ function RangeCtl({ label, min, max, step, value, fmt: f, onChange }: { label: s
 }
 
 const CAPTURE: Record<CaptureStatus, { cls: string; short: string; text: string }> = {
-  excluded: { cls: 'ok', short: 'Protected', text: 'Windows accepted the request to exclude this window from screen capture, and reports it active. This is what Windows says, not a check of your meeting: confirm once from a second device that the shared screen does not show Cue.' },
+  excluded: { cls: 'ok', short: 'Protected', text: 'Windows accepted the request to exclude this window from screen capture, and reports it active. This is what Windows says, not a check of your meeting: confirm once from a second device that the shared screen does not show Undercue.' },
   masked: { cls: 'warn', short: 'Masked', text: 'This version of Windows can only blank the window in screen captures. Others may see an empty box where the teleprompter is. Share a single app window instead of your whole screen.' },
   limited: { cls: 'warn', short: 'Limited', text: 'macOS was asked to keep this window out of captures, but on macOS 15 and later many meeting apps still capture it. Share a single app window instead of your whole screen.' },
   failed: { cls: 'bad', short: 'Visible', text: 'Windows refused to exclude this window from capture. It WILL be visible if you share your whole screen. Share only the app window you are demonstrating.' },

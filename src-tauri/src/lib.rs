@@ -1,4 +1,4 @@
-//! Cue — native side.
+//! Undercue — native side.
 //!
 //! The Rust layer is deliberately small. It only:
 //!   * stores and loads demonstrations, source PDFs and preferences in the
@@ -80,5 +80,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running Cue");
+        .expect("error while running Undercue");
 }

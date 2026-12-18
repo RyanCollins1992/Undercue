@@ -1,6 +1,6 @@
 //! Local AI gateway for the optional writing assistant.
 //!
-//! The single place where Cue talks to a language model. It is deliberately
+//! The single place where Undercue talks to a language model. It is deliberately
 //! limited to the presenter's own computer:
 //!   * only `http://127.0.0.1`, `http://localhost` or `http://[::1]` endpoints
 //!     are accepted (Ollama, Foundry Local, LM Studio …),
@@ -66,7 +66,7 @@ pub fn local_base(endpoint: &str) -> Result<String, String> {
         }
     };
     if !matches!(host, "127.0.0.1" | "localhost" | "[::1]") {
-        return Err("For privacy, Cue only connects to an AI model running on this computer (127.0.0.1 or localhost).".into());
+        return Err("For privacy, Undercue only connects to an AI model running on this computer (127.0.0.1 or localhost).".into());
     }
     let port: u16 = port.parse().map_err(|_| "The address needs a port number, for example http://127.0.0.1:11434.".to_string())?;
     if port == 0 {

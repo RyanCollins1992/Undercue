@@ -47,7 +47,7 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
             standard Windows capture. <strong>It is not guaranteed.</strong> Test it before a live demo by sharing
             your screen to a test meeting and checking what attendees see. The safest setup is to share only the
             application window you are demonstrating, not your whole screen. On macOS 15 and later many apps still
-            capture the window, so Cue shows protection there as "Limited".
+            capture the window, so Undercue shows protection there as "Limited".
           </p>
         </section>
 
@@ -55,8 +55,8 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
           <h3>Keyboard shortcuts</h3>
           <label className="check-row"><input type="checkbox" checked={pp.globalShortcuts} onChange={e => set(p => { p.prompter.globalShortcuts = e.target.checked; })} />
             Work while another app (e.g. Teams or your browser) is focused</label>
-          <p className="muted small">When on, Cue asks Windows to reserve only the key combinations listed below, and only while the teleprompter is open. It does not see or record any other keys.</p>
-          <p className="muted small"><strong>Panic hide / show</strong> and <strong>Click-through</strong> are safety controls: they are always reserved while Cue is running, even with the option above off, so you can hide the script or regain the mouse at any moment. If another app already uses one of them, Cue says so and the buttons in the bar at the top of this window do the same job.</p>
+          <p className="muted small">When on, Undercue asks Windows to reserve only the key combinations listed below, and only while the teleprompter is open. It does not see or record any other keys.</p>
+          <p className="muted small"><strong>Panic hide / show</strong> and <strong>Click-through</strong> are safety controls: they are always reserved while Undercue is running, even with the option above off, so you can hide the script or regain the mouse at any moment. If another app already uses one of them, Undercue says so and the buttons in the bar at the top of this window do the same job.</p>
           <div className="shortcut-grid">
             {(Object.keys(SHORTCUT_LABELS) as (keyof Shortcuts)[]).map(k => (
               <ShortcutRow key={k} label={SHORTCUT_LABELS[k]} value={prefs.shortcuts[k]}
@@ -73,7 +73,7 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
           <h3>Your data</h3>
           <p className="muted small">Everything is stored only on this computer, in:</p>
           <code className="path">{dir}</code>
-          <p className="muted small">Cue works fully offline. It makes no network connections, sends no telemetry and has no account or sign-in.</p>
+          <p className="muted small">Undercue works fully offline. It makes no network connections, sends no telemetry and has no account or sign-in.</p>
         </section>
       </div>
     </Modal>
@@ -104,7 +104,7 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
       {ai.mode === 'off' && <p className="muted small">The assistant can turn a section’s notes into words to say, and suggest transitions. You review every suggestion and a fact check flags anything that is not in your notes. It is off until you choose a mode.</p>}
       {ai.mode === 'local' && (
         <>
-          <p className="muted small">Uses a free model running on this computer through <b>Ollama</b> (installs without admin rights). One-off setup: install Ollama, then run <code>ollama pull phi4-mini</code>. Cue can only connect to this computer (127.0.0.1); your text never leaves it.</p>
+          <p className="muted small">Uses a free model running on this computer through <b>Ollama</b> (installs without admin rights). One-off setup: install Ollama, then run <code>ollama pull phi4-mini</code>. Undercue can only connect to this computer (127.0.0.1); your text never leaves it.</p>
           <div className="row"><span>Address</span><input className="input" style={{ height: 30 }} value={endpoint} onChange={e => setEndpoint(e.target.value)} onBlur={() => set(p => { p.ai.endpoint = endpoint.trim() || DEFAULT_AI.endpoint; })} />
             <button className="btn small" onClick={check}>Check</button></div>
           <div className="row"><span>Model</span>
@@ -115,7 +115,7 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
           {status && <p className={`small ${status.ok ? 'muted' : 'err'}`}>{status.msg}</p>}
         </>
       )}
-      {ai.mode === 'copy' && <p className="muted small">Cue builds the prompt; you paste it into an AI tool your company approves and paste the reply back. Cue checks the reply against your notes before you use it. Cue itself makes no network connection.</p>}
+      {ai.mode === 'copy' && <p className="muted small">Undercue builds the prompt; you paste it into an AI tool your company approves and paste the reply back. Undercue checks the reply against your notes before you use it. Undercue itself makes no network connection.</p>}
       {ai.mode !== 'off' && (
         <label className="check-row small"><input type="checkbox" checked={ai.logText} onChange={e => set(p => { p.ai.logText = e.target.checked; })} />Include the text sent and received in the local AI log (off: only timings and counts are logged)</label>
       )}
@@ -145,7 +145,7 @@ function ShortcutRow({ label, value, taken, onChange }: { label: string; value: 
       if (e.key === 'Escape') { setRec(false); return; }
       const acc = accelFromEvent(e);
       if (!acc) return;
-      const why = reservedReason(acc) ?? (taken.includes(acc) ? 'Already used by another Cue shortcut' : null);
+      const why = reservedReason(acc) ?? (taken.includes(acc) ? 'Already used by another Undercue shortcut' : null);
       if (why) { setErr(`${prettyAccel(acc)}: ${why}`); return; }
       setErr(null); setRec(false); onChange(acc);
     };

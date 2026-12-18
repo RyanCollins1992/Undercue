@@ -20,7 +20,7 @@ export async function openPrompter(demoId: string, meeting = false): Promise<voi
   }
   const w = new WebviewWindow('prompter', {
     url: `prompter.html?${query}`,
-    title: 'Cue Teleprompter',
+    title: 'Undercue Teleprompter',
     width: 480,
     height: 600,
     minWidth: 300,

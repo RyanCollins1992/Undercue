@@ -131,7 +131,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
             <p className="small">1. Copy this prompt into an AI tool your company approves. Don’t paste confidential material into tools that aren’t approved.</p>
             <textarea className="ai-text" readOnly value={copyText} rows={7} onFocus={e => e.target.select()} />
             <button className="btn small ghost" onClick={async () => { await navigator.clipboard.writeText(copyText).catch(() => {}); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={13} />{copied ? 'Copied' : 'Copy prompt'}</button>
-            <p className="small">2. Paste its reply here. Cue checks it against your notes before you use it.</p>
+            <p className="small">2. Paste its reply here. Undercue checks it against your notes before you use it.</p>
             <textarea className="ai-text" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} placeholder='{"paragraphs": [...]} or plain text' />
             <div className="modal-actions">
               <button className="btn ghost" onClick={() => setStage({ k: 'choose' })}>Back</button>

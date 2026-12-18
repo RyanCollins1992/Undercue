@@ -7,7 +7,7 @@ Linux only (Tauri's WebDriver support does not cover WebView2 automation here).
   Xvfb :99 & export DISPLAY=:99; tauri-driver &
   CUE_SAMPLE_PDF=/path/to/a/demo-plan.pdf python tests/e2e/e2e.py
 
-WARNING: deletes the app data folder (~/.local/share/com.cue.teleprompter) first.
+WARNING: deletes the app data folder (~/.local/share/io.github.ryancollins1992.undercue) first.
 """
 import time, os, json, subprocess, hashlib, glob, sys
 from selenium import webdriver
@@ -15,9 +15,9 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.remote.file_detector import UselessFileDetector
 
-APP=os.environ.get('CUE_APP', os.path.join(os.path.dirname(__file__), '../../src-tauri/target/debug/cue'))
+APP=os.environ.get('CUE_APP', os.path.join(os.path.dirname(__file__), '../../src-tauri/target/debug/undercue'))
 SAMPLE=os.environ['CUE_SAMPLE_PDF']
-DATA=os.path.expanduser('~/.local/share/com.cue.teleprompter')
+DATA=os.path.expanduser('~/.local/share/io.github.ryancollins1992.undercue')
 results=[]
 def check(name, ok, info=''):
     results.append((name, ok)); print(('PASS ' if ok else 'FAIL ')+name+(' — '+str(info) if info else ''), flush=True)

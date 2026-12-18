@@ -19,7 +19,7 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
         </div>
       </section>
 
-      <ol className="steps" aria-label="How Cue works">
+      <ol className="steps" aria-label="How Undercue works">
         {[['upload', 'Import a PDF', 'Drop a demo plan anywhere in this window'], ['file', 'Choose a demonstration', 'Everything is saved on this computer'],
           ['edit', 'Review the script', 'Edit wording, reorder and split sections'], ['video', 'Click Meeting mode', 'Then join Teams, Zoom or Meet and present']].map(([icon, t, d], i) => (
           <li key={t}><span className="step-num">{i + 1}</span><Icon name={icon as 'file'} /><div><strong>{t}</strong><span>{d}</span></div></li>

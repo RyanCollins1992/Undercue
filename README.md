@@ -1,25 +1,36 @@
-# Cue — floating presenter teleprompter
+# Undercue
 
-Cue turns a demonstration-plan PDF into a presenter script and shows it in a small, always-on-top window while you demonstrate software over Microsoft Teams.
+A free, offline teleprompter for Windows. Undercue keeps your script in a small window that stays on top of everything else, so you can speak without losing your place: on a video call, in a talk or lesson, on a podcast, during a toast, while recording a video, or while demonstrating software.
 
-- **Reusable.** Import any PDF. Cue adapts to however many sections it has (3, 5, 7 or more) and keeps every demonstration in a local library.
-- **Presenter-friendly.** Each section is split into *Speaking script*, *Demonstration actions*, *Key talking points*, *Important reminders* and *Transition*, which you can edit with rich text.
-- **Discreet.** A floating window with compact and expanded modes, three display modes (Focus, Presenter, Full Notes), progress tracker, timer, auto-scroll and configurable hotkeys.
-- **AI assistant (opt-in).** Turns a section's notes into words to say, or suggests a transition. It uses a free model on your own computer (Ollama) or a copy-prompt workflow. Every suggestion is fact-checked against your notes and only applied when you approve it. See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md).
-- **Meeting Mode.** One click from a script card. It opens a compact, always-on-top prompter under your webcam for Teams, Zoom, Meet or Webex, with capture protection where the OS supports it, a panic hide hotkey that works while the meeting app has focus, optional click-through, and its own remembered layout. Script views: full script, smart prompts or keywords. See [docs/MEETING_MODE.md](docs/MEETING_MODE.md).
-- **Voice following (opt-in). Cue can listen through your microphone and keep your place in the script, entirely offline. It never changes section for you. See [docs/VOICE.md](docs/VOICE.md).
-- **Private and offline.** No internet access, cloud AI services, telemetry or account. The optional AI assistant only talks to a model on your own computer. Everything stays in your Windows user profile.
+It has no account, no subscription and no internet connection. Your scripts stay on your computer.
 
-## Quick start
+## What it does
+
+- **Bring your own script.** Start from a blank script, or import a PDF (scanned PDFs are read with offline text recognition). Undercue splits it into sections and keeps everything in a local library.
+- **Sections that help when you're live.** Each section can hold the words to say, on-screen steps, key points, reminders and a transition. Fill in only what you need.
+- **A window that stays out of the way.** Compact and expanded layouts; Focus, Presenter and Full Notes views; progress, a timer, auto-scroll and your own hotkeys.
+- **Meeting Mode.** A compact prompter under your webcam for Teams, Zoom, Google Meet or Webex. It can ask Windows to keep the window out of screen sharing, has a panic hotkey that hides it instantly even while the meeting app has focus, and remembers where you put it. See [docs/MEETING_MODE.md](docs/MEETING_MODE.md).
+- **Voice following (optional).** Undercue can listen through your microphone and keep your place as you speak, entirely on your computer. No audio is recorded or sent anywhere. See [docs/VOICE.md](docs/VOICE.md).
+- **AI help (optional).** Turns a section's notes into words to say, using a free model on your own computer (Ollama) or a copy-and-paste workflow. Every suggestion is checked against your notes and is only used if you accept it. See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md).
+
+## About screen-sharing protection
+
+Undercue asks Windows to leave its window out of screen captures. Windows usually accepts, and Undercue shows you what Windows reported. That is not a guarantee: each meeting app captures the screen in its own way, and some setups (remote desktop, virtual machines, older Windows versions) don't honour the request. Before relying on it, check from a second device what your audience actually sees. [docs/SCREEN_SHARING.md](docs/SCREEN_SHARING.md) explains how.
+
+## Getting Undercue
+
+There is no signed release yet. For now you can build the installer yourself, either on GitHub (no tools needed on your computer) or on Windows. See [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md). Unsigned builds show a Windows SmartScreen warning.
+
+## Guides
 
 | I want to… | Read |
 |---|---|
 | Use the app | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Build or install it | [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md) |
-| Present over Teams without the audience seeing Cue | [docs/SCREEN_SHARING.md](docs/SCREEN_SHARING.md) |
+| Share my screen without the audience seeing Undercue | [docs/SCREEN_SHARING.md](docs/SCREEN_SHARING.md) |
 | Use voice following | [docs/VOICE.md](docs/VOICE.md) |
 | Use the AI assistant | [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md) |
-| Review security, data and permissions (for IT) | [docs/SECURITY.md](docs/SECURITY.md) |
+| Check security, data and permissions (for IT) | [docs/SECURITY.md](docs/SECURITY.md) |
 | See every dependency | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | See what was tested | [docs/TESTING.md](docs/TESTING.md) |
 | See what is planned next | [docs/PLAN.md](docs/PLAN.md) |
@@ -38,12 +49,12 @@ PDF ──► pdf.js (bundled) ──► lines with font size / bold / position
           ▼
    Editor (TipTap) ──► demo.json in your app data folder (source.pdf kept separately)
           ▼
-   Floating teleprompter window (Tauri, always on top, excluded from capture)
+   Floating teleprompter window (Tauri, always on top, asks to be excluded from capture)
           ▲
    optional: microphone ──► Vosk speech engine (bundled, offline) ──► align.ts keeps your place
 ```
 
-Conversion is deterministic and rule-based. There is no language model, so Cue does not reword your plan creatively. It reorganises the plan's own words into presenter notes. For example, it pulls "Say:" text and quoted lines into the script, turns "Do / You should see / Say / How it works" tables into ordered steps, and converts "Explain that X" into "X". Where it is unsure, it adds a review flag instead of guessing.
+PDF import is rule-based. There is no language model involved, so Undercue doesn't reword your text. It reorganises the document's own words into presenter notes: for example, it pulls "Say:" lines and quoted lines into the script, turns step tables into ordered steps, and turns "Explain that X" into "X". Where it isn't sure, it adds a note for you to review instead of guessing.
 
 ## Project layout
 
@@ -57,10 +68,10 @@ src/                 React + TypeScript UI
   prompter/          floating teleprompter window
 src-tauri/           Rust: local storage commands, capture exclusion, app setup
 tests/               unit tests + sample PDFs (tests/fixtures) + end-to-end test (tests/e2e)
-scripts/             asset copy script, fixture generator
+scripts/             asset copy and speech-model checks, fixture generator
 docs/                user, build, security, dependency and testing documentation
 ```
 
 ## Licence
 
-MIT for Cue's own code. Third-party components keep their own licences (see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
+MIT for Undercue's own code. Third-party components keep their own licences (see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
