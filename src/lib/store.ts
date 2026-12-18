@@ -5,6 +5,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { Demo, mergePrefs, Prefs, validateDemo } from '../model';
 import { isTauri } from './platform';
+import { serialQueue } from './queue';
 
 export interface Store {
   listDemos(): Promise<Demo[]>;
@@ -19,26 +20,31 @@ export interface Store {
   dataDir(): Promise<string>;
 }
 
+// The Rust file commands run off the main thread, so two calls can overlap.
+// Each window sends its calls through one queue so they still finish in the
+// order they were made (an older autosave can never overwrite a newer one).
+const queued = serialQueue();
+
 const tauriStore: Store = {
-  async listDemos() {
+  listDemos: () => queued(async () => {
     const raw = await invoke<unknown[]>('list_demos');
     return raw.map(validateDemo).filter((d): d is Demo => !!d);
-  },
-  async loadDemo(id) {
+  }),
+  loadDemo: (id) => queued(async () => {
     const d = validateDemo(await invoke('load_demo', { id }));
     if (!d) throw new Error('This script file is damaged.');
     return d;
-  },
-  saveDemo: (d) => invoke('save_demo', { id: d.id, demo: d }),
-  deleteDemo: (id) => invoke('delete_demo', { id }),
-  savePdf: (id, bytes) => invoke('save_source_pdf', bytes, { headers: { 'x-demo-id': id } }),
-  async readPdf(id) {
+  }),
+  saveDemo: (d) => queued(() => invoke('save_demo', { id: d.id, demo: d })),
+  deleteDemo: (id) => queued(() => invoke('delete_demo', { id })),
+  savePdf: (id, bytes) => queued(() => invoke('save_source_pdf', bytes, { headers: { 'x-demo-id': id } })),
+  readPdf: (id) => queued(async () => {
     const buf = await invoke<ArrayBuffer>('read_source_pdf', { id });
     return new Uint8Array(buf);
-  },
-  copyPdf: (fromId, toId) => invoke('copy_source_pdf', { fromId, toId }),
-  async loadPrefs() { return mergePrefs(await invoke('load_prefs')); },
-  savePrefs: (prefs) => invoke('save_prefs', { prefs }),
+  }),
+  copyPdf: (fromId, toId) => queued(() => invoke('copy_source_pdf', { fromId, toId })),
+  loadPrefs: () => queued(async () => mergePrefs(await invoke('load_prefs'))),
+  savePrefs: (prefs) => queued(() => invoke('save_prefs', { prefs })),
   dataDir: () => invoke<string>('data_dir'),
 };
 
