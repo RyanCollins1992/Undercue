@@ -459,7 +459,7 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 | 7 | Webex: entire screen: absent | | |
 | 8 | Snipping Tool / PrtScn screenshot: absent | | |
 | 9 | Teams or Zoom **recording** of a shared screen: absent | | |
-| 10 | Status chip says Protected; Settings detail shows no error code | | n/a |
+| 10 | Status chip says Protected; Settings detail shows no error code | Pass (Stage 5 build: affinity `0x11`, "Protected" text, no error code, no repeated notice) | n/a |
 | 11 | Panic hotkey with Teams focused: hides instantly, shows again, script back | | n/a |
 | 12 | Panic hotkey while the prompter page is busy (right after starting voice following) | | n/a |
 | 13 | Take the panic hotkey in another app first: Undercue warns; main-window buttons work | | n/a |
