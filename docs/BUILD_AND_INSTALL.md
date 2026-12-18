@@ -4,11 +4,11 @@
 
 ## Option A — build with GitHub Actions (no tools on your laptop)
 
-1. Push this folder to a **private** GitHub repository.
+1. Fork the repository on GitHub (or push this folder to a repository of your own).
 2. Go to **Actions → Build Windows → Run workflow** (`.github/workflows/build-windows.yml`). It runs only when started manually.
-3. Download the `cue-windows` artifact. It contains:
-   - `Cue_1.0.0_x64-setup.exe`: per-user installer, **no administrator rights needed**
-   - `Cue_1.0.0_x64_en-US.msi`: per-machine installer for IT deployment (needs admin)
+3. Download the `undercue-windows` artifact. It contains:
+   - `Undercue_1.0.0_x64-setup.exe`: per-user installer, **no administrator rights needed**
+   - `Undercue_1.0.0_x64_en-US.msi`: per-machine installer for IT deployment (needs admin)
    - `SHA256SUMS.txt`
 4. Verify the checksum (see below), then install.
 
@@ -36,7 +36,7 @@ For development with hot reload: `npx tauri dev`.
 
 ## Install
 
-Run `Cue_1.0.0_x64-setup.exe`. It installs for the current user only (`installMode: currentUser`). It:
+Run `Undercue_1.0.0_x64-setup.exe`. It installs for the current user only (`installMode: currentUser`). It:
 - needs no administrator rights,
 - adds no services, scheduled tasks or start-up entries,
 - does not download WebView2. `webviewInstallMode` is `skip`, so the installer makes no network connection. WebView2 is already part of Windows 10/11; if a machine lacks it, IT must install it.
@@ -47,19 +47,19 @@ The installer is **not code-signed**, so Windows SmartScreen may warn about an u
 
 1. **Checksums.** Compare the installer hash with `SHA256SUMS.txt` from the same build:
    ```powershell
-   Get-FileHash .\Cue_1.0.0_x64-setup.exe -Algorithm SHA256
+   Get-FileHash .\Undercue_1.0.0_x64-setup.exe -Algorithm SHA256
    ```
 2. **Pinned dependencies.** `package-lock.json` and `src-tauri/Cargo.lock` pin every dependency version and its integrity hash. `npm ci` and `cargo --locked` refuse to build if anything differs. The speech model, downloaded or supplied with `CUE_VOSK_MODEL_FILE`, is checked against `scripts/vosk-model.sha256`, which is committed in the repository. A model left over from an earlier build is reused only if its checksum stamp still matches.
 3. **Source review.** All application logic is in `src/` (TypeScript) and `src-tauri/src/` (about 900 lines of Rust). There is no obfuscated or minified first-party code in the repository.
-4. **Network check (optional).** While Cue is running, `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` should show no connections. See [SECURITY.md](SECURITY.md).
+4. **Network check (optional).** While Undercue is running, `Get-NetTCPConnection -OwningProcess (Get-Process undercue).Id` should show no connections. See [SECURITY.md](SECURITY.md).
 
 Builds are not bit-for-bit reproducible across machines (compiler paths and timestamps differ), so verify checksums against the build you or IT produced.
 
 ## Uninstall
 
-1. **Settings → Apps → Installed apps → Cue → Uninstall** (or *Add or remove programs*).
+1. **Settings → Apps → Installed apps → Undercue → Uninstall** (or *Add or remove programs*).
 2. The uninstaller offers to delete application data. To remove it manually, delete:
-   - `%LOCALAPPDATA%\com.cue.teleprompter\` (your demonstrations, stored PDFs, preferences, and WebView2 cache)
-   - `%LOCALAPPDATA%\Cue\` (the program, if anything is left)
+   - `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` (your demonstrations, stored PDFs, preferences, and WebView2 cache)
+   - `%LOCALAPPDATA%\Undercue\` (the program, if anything is left)
 
 Nothing else is written to the system: no registry entries beyond the standard uninstall entry, no services and no start-up items.

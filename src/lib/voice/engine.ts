@@ -58,7 +58,7 @@ export class VoiceEngine {
     this.cb.onState('loading', 'Loading the offline speech model…');
     try {
       const head = await fetch(MODEL_URL, { method: 'HEAD' }).catch(() => null);
-      if (!head || !head.ok) throw new Error('The offline speech model is not included in this build of Cue. See docs/VOICE.md.');
+      if (!head || !head.ok) throw new Error('The offline speech model is not included in this build of Undercue. See docs/VOICE.md.');
 
       // 1. microphone (Windows / WebView2 may ask for permission the first time)
       try {

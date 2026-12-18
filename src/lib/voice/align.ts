@@ -155,7 +155,7 @@ export class Follower {
    */
   offScript(): boolean { return this.position >= 0 && this.sinceMove >= 10; }
 
-  /** The most recent words heard (for the "Cue hears…" line). */
+  /** The most recent words heard (for the "Undercue hears…" line). */
   heard(): string[] { return [...this.finals, ...this.partial].slice(-10); }
 
   private update(): FollowUpdate {

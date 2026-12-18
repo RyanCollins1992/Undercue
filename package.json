@@ -1,9 +1,9 @@
 {
-  "name": "cue-teleprompter",
+  "name": "undercue",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Cue \u2014 an offline, floating presenter teleprompter for live demonstrations",
+  "description": "Undercue \u2014 a free, offline, floating teleprompter",
   "scripts": {
     "assets": "node scripts/copy-assets.mjs",
     "predev": "node scripts/copy-assets.mjs",

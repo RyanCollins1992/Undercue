@@ -1,4 +1,4 @@
-# Cue: plan for the next stage
+# Undercue: plan for the next stage
 
 This plan covers four things: what was found on a real Windows 11 PC, a code review against the docs, technical research, and product research. It ends with prioritised work broken into small, testable stages. Nothing has been changed in the code yet. Each stage needs your approval before it starts.
 
@@ -8,7 +8,7 @@ Effort scale: **S** = up to half a day, **M** = 1–3 days, **L** = more than 3 
 
 - **Home and licence.** The project is public at github.com/RyanCollins1992/Undercue under the MIT licence, free to use. `master` holds the code exactly as received (Q1 resolved).
 - **Name.** The app will be renamed **Undercue** in its own branch (Stage 1b), after Stage 1 and the sample-name clean-up are merged. The "▸ Cue" action-cue feature keeps its name.
-- **Audience.** Undercue is a teleprompter for everyday life: talks, video calls, interviews you are giving, toasts, lessons, recordings and software demos. Docs and examples should not assume a software demo.
+- **Audience.** Undercue is a teleprompter for everyday life: talks, video calls, podcasts, toasts, lessons, recordings and software demos. Docs and examples should not assume a software demo.
 - **Sample names.** Work-specific product names in tests and docs are replaced with neutral, made-up ones (branch `chore/neutral-sample-names`).
 - **Signing (Q2).** Stay free: apply to the SignPath Foundation open-source programme for signed GitHub-built releases, and consider the Microsoft Store later.
 - **Speech-model pin (Q11).** The SHA-256 `30f26242…` matches the file published on two independent mirrors (same size, 41,205,931 bytes), so it is committed as the pin in Stage 1.
@@ -33,7 +33,7 @@ Nothing failed. There were no Windows-only compile errors.
 Extra checks (beyond what was asked):
 
 - **Smoke launch.** `cue.exe` started and showed its main window ("Cue"). It ran for 10 seconds, then was stopped. While idle, neither `cue.exe` nor its WebView2 child processes held any TCP connection. The import, prompter and voice paths were not exercised. The data folder the run created (`%LOCALAPPDATA%\com.cue.teleprompter`, holding only an empty `demos` folder and the WebView2 cache) was deleted afterwards.
-- **Display-affinity probe.** On this PC, a plain WinForms window and a layered one both accepted `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, and `GetWindowDisplayAffinity` read back `0x11` without error. Microsoft's page says the read-back "succeeds only when the window is layered", but on this build it worked on a non-layered window too. Cue's own window (transparent, WebView2) still has to be checked in the real app.
+- **Display-affinity probe.** On this PC, a plain WinForms window and a layered one both accepted `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, and `GetWindowDisplayAffinity` read back `0x11` without error. Microsoft's page says the read-back "succeeds only when the window is layered", but on this build it worked on a non-layered window too. Undercue's own window (transparent, WebView2) still has to be checked in the real app.
 - **Speech-model pin.** `scripts/vosk-model.sha256` was not in the project, so the first build recorded the hash of whatever it downloaded: `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498`. This is trust on first use. It has since been checked against two independent mirrors and is committed as the pin in Stage 1.
 - **Not run:** the WebDriver end-to-end tests (`tests/e2e`). They are written for Linux (WebKitGTK and `tauri-driver`). On Windows they need `msedgedriver` matching WebView2 159 (Stage 10). No release build or installer was produced.
 
@@ -45,21 +45,21 @@ Severity: **High** = could fail a live presentation or break a stated promise. *
 
 | # | Severity | Finding | Where |
 |---|---|---|---|
-| R1 | High | **The window may take focus from Teams when shown.** The prompter is created with `focus: true`, and panic "show" calls `WebviewWindow::show()`. Whether this activates the window on Windows isn't documented. If it does, the next keys go to Cue, not Teams. **Space** is mapped to Cue's pause, so a presenter who holds Space to unmute in Teams would toggle Cue instead. Verify first (checklist #28). | `src/lib/prompterWindow.ts:35`, `src-tauri/src/safety.rs` (`visibility`) |
+| R1 | High | **The window may take focus from Teams when shown.** The prompter is created with `focus: true`, and panic "show" calls `WebviewWindow::show()`. Whether this activates the window on Windows isn't documented. If it does, the next keys go to Undercue, not Teams. **Space** is mapped to Undercue's pause, so a presenter who holds Space to unmute in Teams would toggle Undercue instead. Verify first (checklist #28). | `src/lib/prompterWindow.ts:35`, `src-tauri/src/safety.rs` (`visibility`) |
 | R2 | High | **No single-instance guard.** A second copy can't register the safety hotkeys, so its panic key fails. Worse, both copies read and write the same `prefs.json` and `demos\`, so edits can be lost. RESEARCH.md recommends the plugin but it was never added. | `src-tauri/src/lib.rs` |
 | R3 | Medium | **Sync storage commands run on the main thread.** Tauri's docs say commands without `async` "are executed on the main thread". `read_source_pdf`/`save_source_pdf` (up to 200 MB), `list_demos` and `copy_source_pdf` block the event loop. While one runs, both windows freeze and the panic hotkey (also dispatched on the main thread) waits. | `src-tauri/src/storage.rs` |
 | R4 | Medium | **Preference writes can overwrite each other between windows.** `updatePrefs` queues read-modify-write in a JavaScript promise chain, but each window has its own chain. The main window (`App.tsx`, `Settings.tsx`) and the prompter (session every 300 ms, window rectangle 450 ms after a move) can interleave: both load, both save, one change is lost. The comment in `prefs.ts` says this can't happen. | `src/lib/prefs.ts` |
-| R5 | Medium | **Custom commands aren't limited per window.** `build.rs` is plain `tauri_build::build()` with no app manifest, so every window can call every Rust command (for example, the prompter could call `delete_demo` or `ai_chat`). SECURITY.md says "Tauri grants each window only the permissions listed in `src-tauri/capabilities/`". That's true for core and plugin permissions, not for Cue's own commands. Both windows load only Cue's bundled code, so this is defence in depth, but the doc overstates it. | `src-tauri/build.rs`, `docs/SECURITY.md` |
+| R5 | Medium | **Custom commands aren't limited per window.** `build.rs` is plain `tauri_build::build()` with no app manifest, so every window can call every Rust command (for example, the prompter could call `delete_demo` or `ai_chat`). SECURITY.md says "Tauri grants each window only the permissions listed in `src-tauri/capabilities/`". That's true for core and plugin permissions, not for Undercue's own commands. Both windows load only Undercue's bundled code, so this is defence in depth, but the doc overstates it. | `src-tauri/build.rs`, `docs/SECURITY.md` |
 | R6 | Medium | **Build script skips the model hash check in two cases.** When `CUE_VOSK_MODEL_FILE` is set, the hash isn't compared with the pin at all. When `public/vendor/vosk/model.tar.gz` already exists, it's bundled without any check. BUILD_AND_INSTALL.md says the model "is checked against `scripts/vosk-model.sha256`". | `scripts/copy-assets.mjs:52,65` |
 | R7 | Medium | **Voice following can silently drop out of a build.** If the download or repack fails, the build still succeeds without voice. The repack calls `tar` from PATH. In Git Bash that resolves to GNU tar, which can't read zip files and treats `C:\…` as a remote host. A Windows build started from Git Bash would quietly ship without voice. The CI workflow can't tell either. | `scripts/copy-assets.mjs:76,93` |
-| R8 | Medium | **Transparent window plus click-through toggling.** Tauri issue #15947 (open) reports transparent always-on-top windows on Windows 10 sporadically rendering black after `set_ignore_cursor_events` toggles. That's the click-through feature. Issue #16341 (open) reports long-lived transparent windows on Windows 11 going black after display changes. Neither is a Cue bug, but both affect Meeting Mode. Test (#29, #20). | `src/lib/prompterWindow.ts:30` |
-| R9 | Medium | **Mixed-DPI placement.** `applyRect` and `placeForMeeting` set size before position. Moving to a monitor with a different scale then triggers `WM_DPICHANGED`, and the window can arrive the wrong size. Setting position first, then size, avoids this. (Tao #1297, fixed, was about logical positions. Cue already uses physical ones.) | `src/prompter/win.ts:46,73` |
+| R8 | Medium | **Transparent window plus click-through toggling.** Tauri issue #15947 (open) reports transparent always-on-top windows on Windows 10 sporadically rendering black after `set_ignore_cursor_events` toggles. That's the click-through feature. Issue #16341 (open) reports long-lived transparent windows on Windows 11 going black after display changes. Neither is a Undercue bug, but both affect Meeting Mode. Test (#29, #20). | `src/lib/prompterWindow.ts:30` |
+| R9 | Medium | **Mixed-DPI placement.** `applyRect` and `placeForMeeting` set size before position. Moving to a monitor with a different scale then triggers `WM_DPICHANGED`, and the window can arrive the wrong size. Setting position first, then size, avoids this. (Tao #1297, fixed, was about logical positions. Undercue already uses physical ones.) | `src/prompter/win.ts:46,73` |
 | R10 | Low | **"Masked" shows a "could not be restored" notice every 4 seconds.** `reassert` treats only `excluded`, `limited` and `unsupported` as settled. On Windows before 2004, `masked` is re-applied on every tick with `reapplied: true`, so the notice repeats. Such builds are rare now (all are out of support). | `src-tauri/src/capture.rs:76` |
 | R11 | Low | **Nothing happens on sleep, wake or display change, except the 4-second capture check.** Always-on-top isn't re-asserted (tao #1234, open, says runtime topmost changes are occasionally lost). Hotkeys aren't re-registered after resume. The RegisterHotKey docs say nothing about sleep, so this is unverified. | `src-tauri/src/lib.rs` |
 | R12 | Low | **Deprecated audio API.** Voice uses `ScriptProcessorNode`, which processes audio on the prompter page's main thread, so a busy page can drop audio. `AudioWorklet` is the replacement. | `src/lib/voice/engine.ts:81` |
 | R13 | Low | **The model check uses an HTTP `HEAD` request.** `fetch(MODEL_URL, { method: 'HEAD' })` hasn't been tested against Tauri's asset protocol on Windows. If it's refused, voice reports "model not included" even when it is. | `src/lib/voice/engine.ts:60` |
 | R14 | Low | **A damaged `prefs.json` is silently replaced with defaults** on the next save. Nothing tells the user, and no backup is kept. | `src-tauri/src/storage.rs:163` |
-| R15 | Low | **Unmaintained dependency.** `vosk-browser` has no GitHub releases, 25 open issues, and its last npm release was 0.0.8 (2022). Its worker uses `new Function`. Cue loads it as a separate same-origin worker file, which keeps `unsafe-eval` out of the windows' CSP. | `package.json` |
+| R15 | Low | **Unmaintained dependency.** `vosk-browser` has no GitHub releases, 25 open issues, and its last npm release was 0.0.8 (2022). Its worker uses `new Function`. Undercue loads it as a separate same-origin worker file, which keeps `unsafe-eval` out of the windows' CSP. | `package.json` |
 
 **Docs that don't match the code**
 
@@ -69,7 +69,7 @@ Severity: **High** = could fail a live presentation or break a stated promise. *
 | BUILD_AND_INSTALL.md "Source review" | "about 300 lines of Rust" | 889 lines across 6 files |
 | BUILD_AND_INSTALL.md, VOICE.md | Model checked against the pin | Not checked when `CUE_VOSK_MODEL_FILE` is set or the model already exists (R6). The pin file isn't in the project. |
 | SECURITY.md "Permissions" | Each window gets only its listed permissions | True for core and plugin permissions, not for app commands (R5) |
-| SECURITY.md, USER_GUIDE.md | Safety hotkeys "registered from Cue's native code whenever Cue is running" | Registered natively, but the request comes from the main window's page after it loads (`App.tsx:77`). If that page fails to load, they're never registered. |
+| SECURITY.md, USER_GUIDE.md | Safety hotkeys "registered from Undercue's native code whenever Undercue is running" | Registered natively, but the request comes from the main window's page after it loads (`App.tsx:77`). If that page fails to load, they're never registered. |
 | `src/lib/prefs.ts` comment | "the main window and the teleprompter never overwrite each other's preference changes" | Not true across windows (R4) |
 | BUILD_AND_INSTALL.md prerequisites | Node 22, VS Build Tools 2022 | Node 24 and Build Tools 2026 also work. List as minimums. |
 
@@ -82,33 +82,33 @@ What checked out: the capture code does what the docs say (handle checks, read-b
 What the OS promises (Microsoft):
 - `WDA_EXCLUDEFROMCAPTURE` (0x11): "The window is displayed only on a monitor. Everywhere else, the window does not appear at all." It was introduced in Windows 10 2004. Earlier versions behave as `WDA_MONITOR` (blank box).
 - It works only when DWM is composing. Microsoft says it is **not** a security feature or DRM: "there is no guarantee … for example where someone takes a photograph of the screen."
-- The window must be top-level and belong to the calling process. Cue checks both.
+- The window must be top-level and belong to the calling process. Undercue checks both.
 - Microsoft's Recall guidance uses the same API (with `WDA_MONITOR`) to keep windows out of Recall.
 
 How meeting apps capture the screen (what could be confirmed):
 - **Chrome and Edge (Google Meet, Teams on the web):** Chromium uses Windows.Graphics.Capture (WGC) for screen capture only on **Windows 11 24H2 and later** (`IsWgcEnabledForScreenCapture()` in `desktop_capture_device.cc`). Older builds use another capturer, probably DXGI Desktop Duplication, but that wasn't confirmed in source. So results can differ between Windows 10, Windows 11 23H2 and 24H2+. This PC (26H2) is on the WGC path.
 - **Zoom (Windows), Settings → Share Screen → Advanced → Screen capture mode:** Auto; Capture with window filtering; Advanced capture with window filtering; Advanced capture without window filtering; Legacy operating systems; Secure share with window filtering. In Zoom's wording, "window filtering" hides **Zoom's own windows** only. It isn't about other apps' affinity settings. Each mode needs testing.
 - **New Teams and Webex:** no Microsoft or Cisco page describes their capture method or how they treat excluded windows. Unknown. Test only.
-- **IOActive research (Aug–Sep 2026):** in normal use, the flag keeps windows out of Print Screen, Snipping Tool and Zoom/Teams/Meet sharing. It "fails open" in Remote Desktop sessions (DWM is off) and in VMs without GPU acceleration. Code injected into the owning process can clear it. "Certain DXGI / direct-GPU capture paths can, on some GPU and driver combinations, still capture" the window. Kernel-level tools bypass it. Another process calling `SetWindowDisplayAffinity` on Cue's window gets `ERROR_ACCESS_DENIED`.
+- **IOActive research (Aug–Sep 2026):** in normal use, the flag keeps windows out of Print Screen, Snipping Tool and Zoom/Teams/Meet sharing. It "fails open" in Remote Desktop sessions (DWM is off) and in VMs without GPU acceleration. Code injected into the owning process can clear it. "Certain DXGI / direct-GPU capture paths can, on some GPU and driver combinations, still capture" the window. Kernel-level tools bypass it. Another process calling `SetWindowDisplayAffinity` on Undercue's window gets `ERROR_ACCESS_DENIED`.
 
 Known failure cases to tell presenters about: Remote Desktop into the presenting PC; VMs; some GPU/driver capture paths; capture cards and cameras; endpoint, DLP or proctoring tools; Windows before 2004 (masked only).
 
-**macOS 15+.** Apple's pages couldn't be fetched this session (the forum search returned HTTP 429, and the docs render with JavaScript). Secondary sources agree that `NSWindow.sharingType = .none` is ignored by ScreenCaptureKit from macOS 15, with some reporting 15.4. They cite an Apple Developer Forums thread (792152) and an Apple DTS answer that there is no public API to prevent capture. Tauri issue #14200 tracks the same problem. Cue's "Limited" status and its use of no private APIs are the right response. The Apple wording should be re-checked before any macOS release.
+**macOS 15+.** Apple's pages couldn't be fetched this session (the forum search returned HTTP 429, and the docs render with JavaScript). Secondary sources agree that `NSWindow.sharingType = .none` is ignored by ScreenCaptureKit from macOS 15, with some reporting 15.4. They cite an Apple Developer Forums thread (792152) and an Apple DTS answer that there is no public API to prevent capture. Tauri issue #14200 tracks the same problem. Undercue's "Limited" status and its use of no private APIs are the right response. The Apple wording should be re-checked before any macOS release.
 
-Responsible use: Cue's purpose is the presenter's own speaker notes, the same as PowerPoint's presenter view. Many "invisible" overlay apps are marketed for hiding assistance in job interviews or exams. Cue should not market or build features to evade proctoring, interview rules or IT controls. It should keep the honest "the OS accepted it" versus "verified in a real share" language. See open question Q10.
+Responsible use: Undercue's purpose is the presenter's own speaker notes, the same as PowerPoint's presenter view. Many "invisible" overlay apps are marketed for hiding assistance in job interviews or exams. Undercue should not market or build features to evade proctoring, interview rules or IT controls. It should keep the honest "the OS accepted it" versus "verified in a real share" language. See open question Q10.
 
 #### b. Extra import formats
 
 | Format | Option | Licence | Notes |
 |---|---|---|---|
-| .txt, .md | **Cue's own small parser, no dependency** | n/a | Cue only needs headings → sections, paragraphs, lists, bold/italic. Output goes through `sanitize.ts`. If full Markdown is wanted: `markdown-it` 15.1.0 (MIT, "safe by default"; confirm `html: false`), or `marked` 18.4.2 (MIT, does **not** sanitise). |
-| .docx | **A:** `fflate` 0.8.4 (MIT, no dependencies, ~8 kB) plus Cue's own reader for `word/document.xml` (paragraph styles → headings, lists, bold/italic) | MIT | One tiny dependency and a small attack surface. Handles the common cases but not every Word edge case. |
+| .txt, .md | **Undercue's own small parser, no dependency** | n/a | Undercue only needs headings → sections, paragraphs, lists, bold/italic. Output goes through `sanitize.ts`. If full Markdown is wanted: `markdown-it` 15.1.0 (MIT, "safe by default"; confirm `html: false`), or `marked` 18.4.2 (MIT, does **not** sanitise). |
+| .docx | **A:** `fflate` 0.8.4 (MIT, no dependencies, ~8 kB) plus Undercue's own reader for `word/document.xml` (paragraph styles → headings, lists, bold/italic) | MIT | One tiny dependency and a small attack surface. Handles the common cases but not every Word edge case. |
 | | **B:** `mammoth` 1.13.1 | BSD-2-Clause (MIT-compatible; keep its notice) | Mature, style maps, browser build. Brings 8 dependencies (including `jszip`, which is MIT-or-GPL: choose MIT; `@xmldom/xmldom`; `underscore`). Past advisories: CVE-2025-11849 (external image path traversal, fixed in 1.11.0); prototype pollution and ReDoS (GHSA-89qm-22qm-xf5h, GHSA-fp33-4hh4-xjj5), both fixed by 1.12.3. 1.13.1 is past all of them. Its output is **not** sanitised. |
-| .pptx (with speaker notes) | **`fflate` plus Cue's own reader:** `ppt/presentation.xml` → slide order; `ppt/slides/slideN.xml` → text; each slide's `_rels` → `notesSlide` relationship → `ppt/notesSlides/notesSlideN.xml` → notes | MIT | Same dependency as docx option A. `pptxtojson` 3.0.3 (MIT) exists but pulls in jszip, tinycolor2 and txml, and its notes output wasn't verified. `officeParser` depends on tesseract.js and pdfjs and wants Node ≥ 22. Not recommended. |
+| .pptx (with speaker notes) | **`fflate` plus Undercue's own reader:** `ppt/presentation.xml` → slide order; `ppt/slides/slideN.xml` → text; each slide's `_rels` → `notesSlide` relationship → `ppt/notesSlides/notesSlideN.xml` → notes | MIT | Same dependency as docx option A. `pptxtojson` 3.0.3 (MIT) exists but pulls in jszip, tinycolor2 and txml, and its notes output wasn't verified. `officeParser` depends on tesseract.js and pdfjs and wants Node ≥ 22. Not recommended. |
 
 Safety for all zip formats: cap the uncompressed size and file count (fflate's changelog warns of up to 1032× expansion), never follow external relationships (`TargetMode="External"`), ignore images and embedded objects, and HTML-escape all text before `sanitize.ts`.
 
-**Recommendation:** add `fflate` only, write small Cue readers for docx and pptx, and no Markdown dependency. That's one new dependency (MIT, no transitive dependencies). The mammoth alternative is open question Q4.
+**Recommendation:** add `fflate` only, write small Undercue readers for docx and pptx, and no Markdown dependency. That's one new dependency (MIT, no transitive dependencies). The mammoth alternative is open question Q4.
 
 #### c. Speech recognition: sherpa-onnx vs Vosk
 
@@ -117,27 +117,27 @@ Safety for all zip formats: cap the uncompressed size and file count (fflate's c
 | Code licence | Apache-2.0 | Apache-2.0 (v2.0.4, released 2026-12-09) |
 | Model licence | `vosk-model-small-en-us-0.15`: Apache-2.0 | **Not stated** on sherpa's English streaming model pages. The models are LibriSpeech-trained icefall checkpoints. Needs checking per model before bundling (Q5). |
 | English model | 40 MB; stated WER 9.85 (LibriSpeech test-clean), 10.38 (TED-LIUM) | `streaming-zipformer-en-20M`: encoder 41 MB int8 (+ ~0.8 MB decoder/joiner). No published WER found. |
-| Restrict to script words | **Yes** (grammar). Cue uses this. | **No.** Hotwords only *boost* phrases (Aho-Corasick), need `modified_beam_search`, and transducer models only. |
+| Restrict to script words | **Yes** (grammar). Undercue uses this. | **No.** Hotwords only *boost* phrases (Aho-Corasick), need `modified_beam_search`, and transducer models only. |
 | Browser/WASM | Works today (same-origin worker) | Official `wasm/asr` build via emsdk 4.0.23. The example .wasm is 10 MB plus model preloaded into a .data file. COOP/COEP and threads requirements are not documented and must be tested in WebView2. |
 | Native | — | Official Rust crate `sherpa-onnx = "2.0.4"`. Its build script **downloads native libraries at build time** (a supply-chain point). Tauri examples exist. |
 | Maintenance | vosk-browser has no releases; 25 open issues | Very active |
 
-Note the trade-off. Cue's following works well partly *because* Vosk's grammar restricts recognition to the section's words. A free-vocabulary engine with hotword boosting will hear off-script speech as real words, which could produce more false forward matches. The benchmark must test asides and interruptions with real audio, not just accuracy.
+Note the trade-off. Undercue's following works well partly *because* Vosk's grammar restricts recognition to the section's words. A free-vocabulary engine with hotword boosting will hear off-script speech as real words, which could produce more false forward matches. The benchmark must test asides and interruptions with real audio, not just accuracy.
 
 **Benchmark design** (extends `tests/voice-bench.test.ts`; nothing is recorded by default):
 
 1. **Corpus (opt-in, local, outside the repo).** 10–15 minutes of rehearsals: 3+ speakers and accents, laptop mic and headset, quiet and noisy (fan, café), and the scenarios from the existing benchmark (clean read, skipped sentence, aside, interruption containing script words, re-reading). Keep each WAV with its script and a hand-corrected transcript with word timings. Store under a user-chosen folder via `CUE_VOICE_CORPUS=…`. Never commit audio. Record only with each speaker's written consent and delete when finished.
-2. **Runner.** For each engine, play the WAV into headless Chromium through `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<wav>`, the same approach as the earlier Chromium tests. Load the engine's WASM under Cue's CSP with the network blocked. Log every partial and final result with a timestamp to JSON.
+2. **Runner.** For each engine, play the WAV into headless Chromium through `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=<wav>`, the same approach as the earlier Chromium tests. Load the engine's WASM under Undercue's CSP with the network blocked. Log every partial and final result with a timestamp to JSON.
 3. **Scoring (vitest, offline).** Feed each log through `Follower`, replaying timestamps, and compare with the ground-truth timings. Metrics: **max words ahead of the speaker** (must be ≤ 2), end-of-section lag, time to first match, backward jumps, "Off script" correctness during asides, WER against the transcript, engine load time, CPU (`performance.now()` per chunk) and memory.
 4. **Decision rule (from RESEARCH.md).** Switch only if sherpa-onnx is clearly better on accented or noisy audio, with no regression in "never ahead". Also require a confirmed model licence and a WASM build that runs under the current CSP without new permissions.
 
 #### d. Robustness
 
 - **Single instance:** `tauri-plugin-single-instance` (MIT/Apache-2.0, part of plugins-workspace). It has no JavaScript API and needs no capability. It must be registered **first**. Its callback gets `(app, args, cwd)`; use it to show and focus the existing main window. Its docs list Rust 1.94+ (Cargo.toml says `rust-version = "1.80"`; raise it).
-- **Tray icon:** enable Tauri's `tray-icon` feature (no new crate). Build with `TrayIconBuilder` and a menu (Hide/Show prompter, Turn off click-through, Quit) that calls the same functions as `safety.rs`. The tray is visible to the user and goes away when Cue quits, so it doesn't break the "no background processes" promise.
+- **Tray icon:** enable Tauri's `tray-icon` feature (no new crate). Build with `TrayIconBuilder` and a menu (Hide/Show prompter, Turn off click-through, Quit) that calls the same functions as `safety.rs`. The tray is visible to the user and goes away when Undercue quits, so it doesn't break the "no background processes" promise.
 - **Sleep/wake:** `WM_POWERBROADCAST` / `PBT_APMRESUMEAUTOMATIC` is always sent on resume. Tauri has no documented Windows resume event. `RunEvent::Resumed` is described generically and its issues are mobile. Tao has a global `with_msg_hook`, but Tauri doesn't expose it. Cheapest robust approach: extend the existing 4-second visible-window check to also re-assert always-on-top and check hotkey registration. Add a native subclass (`SetWindowSubclass` on the prompter HWND for `WM_POWERBROADCAST`/`WM_DISPLAYCHANGE`) only if manual test #20 fails.
-- **DPI:** Microsoft lists "not using the suggested rectangle in `WM_DPICHANGED`" as a common pitfall. Tao handles `WM_DPICHANGED` itself. Cue should set position before size (R9) and test 100%/150% (#16).
-- **Monitor changes:** no Tauri event exists. Cue already re-checks on-screen placement when opening. Add the same check to the periodic tick.
+- **DPI:** Microsoft lists "not using the suggested rectangle in `WM_DPICHANGED`" as a common pitfall. Tao handles `WM_DPICHANGED` itself. Undercue should set position before size (R9) and test 100%/150% (#16).
+- **Monitor changes:** no Tauri event exists. Undercue already re-checks on-screen placement when opening. Add the same check to the periodic tick.
 
 #### e. Packaging
 
@@ -146,7 +146,7 @@ Note the trade-off. Cue's following works well partly *because* Vosk's grammar r
   - Unsigned: Windows shows "Windows protected your PC". **Windows 11 Smart App Control blocks unsigned files** unless they have reputation.
 - **SmartScreen:** Microsoft: "EV certificates no longer bypass SmartScreen". Reputation builds per certificate over "several weeks and hundreds of clean installs". Signing every release with the same certificate carries reputation forward. Microsoft's App Control guidance says to sign **every** executable an installer drops, not just the installer.
 - **Per-user install:** NSIS `currentUser` installs to `%LOCALAPPDATA%` without admin (current config). Corporate AppLocker default rules usually allow only Program Files and Windows for standard users. That comes from general knowledge of the default rule set, not re-checked this session. A per-user install may then be blocked, which is why the per-machine MSI exists for IT.
-- **WebView2:** the current `skip` mode needs no network and adds no size. Tauri calls it "not recommended" because the app won't start without the runtime. The runtime ships with Windows 10 (April 2018+) and 11. `offlineInstaller` adds about 127 MB and needs no network. The bootstrapper modes need the internet, which conflicts with Cue's offline promise. Keep `skip` and document it, or offer an IT build with `offlineInstaller` (Q7).
+- **WebView2:** the current `skip` mode needs no network and adds no size. Tauri calls it "not recommended" because the app won't start without the runtime. The runtime ships with Windows 10 (April 2018+) and 11. `offlineInstaller` adds about 127 MB and needs no network. The bootstrapper modes need the internet, which conflicts with Undercue's offline promise. Keep `skip` and document it, or offer an IT build with `offlineInstaller` (Q7).
 - **Things endpoint protection may flag:** an unsigned exe in `%LOCALAPPDATA%`; global hotkey registration (looks like a keylogger to some heuristics, though `RegisterHotKey` sees only its own combinations); display affinity (used by some malware to hide windows); microphone use; a WASM speech engine using `new Function`. Help IT by signing, keeping SECURITY.md accurate, publishing SHA-256 sums, and using no network.
 
 ---
@@ -172,19 +172,25 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
 
 ### Stage 1b — Rename to Undercue (S) · `feat/rename-to-undercue`
 - **Goal:** the app, installer, window titles and docs say Undercue; the README speaks to everyday presenters.
-- **Files:** `src-tauri/tauri.conf.json` (product name, identifier `io.github.ryancollins1992.undercue`, publisher), `src-tauri/Cargo.toml`, `package.json`, window titles, user-visible "Cue" text, all docs.
+- **Files:** `src-tauri/tauri.conf.json` (product name, identifier `io.github.ryancollins1992.undercue`, publisher), `src-tauri/Cargo.toml`, `package.json`, window titles, user-visible "Cue" text, all docs. Build and test variables keep their `CUE_` prefix (`CUE_REQUIRE_VOICE`, `CUE_VOSK_MODEL_FILE`, `CUE_APP`, `CUE_SAMPLE_PDF`) so existing scripts and CI keep working.
 - **Not renamed:** the "▸ Cue" action-cue feature.
 - **Note:** a new identifier means a new data folder. Nobody has real data in the old one yet, so no migration is needed.
 - **Tests:** `npm test`, `cargo test`, a debug build, and a search for any leftover user-visible "Cue" app name.
 
-### Stage 2 — One copy of Cue at a time (S) · `fix/single-instance`
+### Stage 1c — Everyday wording in the app (S) · `feat/everyday-wording`
+- **Goal:** the app's own screens speak to any presenter, not only software demos. Today the home screen says "Your demonstrations", "Import a demonstration plan" and "Drop a demo plan".
+- **Files:** `src/screens/Home.tsx`, `src/screens/EditorScreen.tsx` (section labels and hints), `docs/USER_GUIDE.md`, and any test that checks those strings.
+- **Not changed:** the data format (`demo.json`) and internal names, so existing scripts still load.
+- **Tests:** `npm test`; e2e selectors still match; manual look at the home and editor screens.
+
+### Stage 2 — One copy of Undercue at a time (S) · `fix/single-instance`
 - **Goal:** a second launch focuses the existing window and doesn't compete for hotkeys or files.
 - **Files:**
   - `src-tauri/Cargo.toml`: add `tauri-plugin-single-instance` (MIT/Apache-2.0); raise `rust-version`.
   - `src-tauri/src/lib.rs`: register the plugin first; the callback shows, unminimises and focuses `main`.
   - `docs/DEPENDENCIES.md`, `docs/SECURITY.md`.
 - **Tests:** `cargo test` still passes. Add an e2e check in Stage 10: launch twice, one process remains.
-- **Manual check:** start Cue twice (checklist #26).
+- **Manual check:** start Undercue twice (checklist #26).
 
 ### Stage 3 — Keep the main thread free (S) · `fix/async-storage-commands`
 - **Goal:** importing or saving a large PDF never freezes the prompter or delays the panic hotkey.
@@ -215,7 +221,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `src-tauri/src/safety.rs`: on Windows, show with `ShowWindow(hwnd, SW_SHOWNOACTIVATE)` through `windows-sys` (already a dependency), or Tauri's `focusable` option if it behaves the same.
   - The Space shortcut only applies while the prompter has focus. Keep it, but make sure the window isn't focused by accident.
 - **Tests:** an e2e check that `document.hasFocus()` is false in the prompter after a native show.
-- **Manual check:** checklist #28. With Teams focused, Ctrl+Alt+H twice; then hold Space to unmute; Teams unmutes and Cue doesn't pause.
+- **Manual check:** checklist #28. With Teams focused, Ctrl+Alt+H twice; then hold Space to unmute; Teams unmutes and Undercue doesn't pause.
 
 ### Stage 7 — Tray icon as a safety fallback (S–M) · `feat/tray-fallback`
 - **Goal:** if a hotkey is taken and the main window is hidden behind the meeting, the presenter can still hide the script or get the mouse back.
@@ -337,7 +343,7 @@ See section 3.
 
 Not found: "Teleprompter Premium (Joe Allen)" and "Presentation Prompter" official pages, Zoom presenter-coaching features, and Google Meet speaker coaching. Moody's details come only from competitor comparison pages.
 
-**Where Cue is different:** offline and private by design, honest about capture protection, with tools for **live delivery** (actions, reminders, reference sections, Meeting Mode) whether the talk is a demo, a lesson, a speech or a video call, and no account or subscription.
+**Where Undercue is different:** offline and private by design, honest about capture protection, with tools for **live delivery** (actions, reminders, reference sections, Meeting Mode) whether the talk is a demo, a lesson, a speech or a video call, and no account or subscription.
 
 ### 3.2 What users complain about
 
@@ -355,7 +361,7 @@ From App Store review feeds (BIGVU 50+50, Teleprompter.com 50+50, PromptSmart 33
 | Hardware prompter | 1 | Can't flip text vertically for a mirror rig |
 | Privacy / cloud | 1–2 | Forced cloud upload before download; forced sign-up |
 
-Note: "being seen using a prompter" mostly appears in vendor blogs, not user reviews. The real user pains are reliability, trust (billing, lost data) and voice-scroll stalls. Those are Cue's strengths if it stays offline, has no subscription, and adds backups.
+Note: "being seen using a prompter" mostly appears in vendor blogs, not user reviews. The real user pains are reliability, trust (billing, lost data) and voice-scroll stalls. Those are Undercue's strengths if it stays offline, has no subscription, and adds backups.
 
 ### 3.3 Scored ideas
 
@@ -395,9 +401,9 @@ Columns: **Value** to presenters; **Effort**; **Risk**; **Private?** ✅ = offli
 ### 3.4 Shortlist
 
 **Top 5 quick wins**
-1. **I1 + I2 read-time and pace/time alerts.** Presenters' biggest live worry after losing their place is running over, and this is pure arithmetic on data Cue already has.
+1. **I1 + I2 read-time and pace/time alerts.** Presenters' biggest live worry after losing their place is running over, and this is pure arithmetic on data Undercue already has.
 2. **I3 pronunciation and alias list.** Directly fixes the documented weak spot (product names and codes), which is also the top voice-scroll complaint in reviews.
-3. **I4 rolling backups and restore.** Lost scripts are the most common complaint in competitor reviews; Cue can promise never to lose your work.
+3. **I4 rolling backups and restore.** Lost scripts are the most common complaint in competitor reviews; Undercue can promise never to lose your work.
 4. **I5 clicker support.** A remote with no network, no pairing and no IT approval.
 5. **I12 quick-answer palette.** Turns the existing reference sections into instant Q&A help during a live demo.
 
@@ -414,33 +420,33 @@ Columns: **Value** to presenters; **Effort**; **Risk**; **Private?** ✅ = offli
 |---|---|---|---|
 | Q1 | ~~Where does the project live?~~ **Resolved:** github.com/RyanCollins1992/Undercue, cloned at `C:\dev\cue-build`. | — | — |
 | Q2 | **Code signing route.** As an individual in Ireland you aren't eligible for Artifact Signing public trust (US/Canada only). Paid routes are out. | Unsigned builds trigger SmartScreen; Windows 11 Smart App Control blocks them | **Decided:** apply to the free SignPath Foundation programme (public repo, OSI licence, builds on GitHub Actions, approval per release; the publisher shown is "SignPath Foundation"). Until then, publish unsigned builds with checksums. The Microsoft Store is a later option. |
-| Q3 | Is Smart App Control on for the laptops you'll present from? Does company AppLocker allow per-user installs? | May block Cue entirely | Check `Windows Security → App & browser control` and ask IT; the MSI is the fallback. |
+| Q3 | Is Smart App Control on for the laptops you'll present from? Does company AppLocker allow per-user installs? | May block Undercue entirely | Check `Windows Security → App & browser control` and ask IT; the MSI is the fallback. |
 | Q4 | Docx: own minimal reader on `fflate` (one dependency) or `mammoth` (mature, 8 dependencies, past advisories)? | Dependency count vs edge-case coverage | `fflate` plus own reader. |
 | Q5 | Speech engine: OK to spend time on the sherpa-onnx benchmark given the unclear model licences and a heavier build (emsdk or a native crate that downloads libraries at build time)? | It may end with "keep Vosk" | Do the quick wins first. Benchmark later, after confirming a model licence. |
 | Q6 | Rehearsal report: are statistics-only reports (no audio) acceptable? Should reports be saved automatically or only on click? | Privacy promise | No audio ever; save only on click. |
-| Q7 | WebView2: keep `skip` (no network, no size) or offer an IT build with `offlineInstaller` (+~127 MB)? | Machines without WebView2 won't start Cue | Keep `skip`; document it. |
+| Q7 | WebView2: keep `skip` (no network, no size) or offer an IT build with `offlineInstaller` (+~127 MB)? | Machines without WebView2 won't start Undercue | Keep `skip`; document it. |
 | Q8 | macOS: in or out of scope for this stage? | Untested, and protection is weak there | Out of scope. |
-| Q9 | Phone remote: confirm it stays out (network listener) in favour of clicker support | Keeps Cue network-free | Out. |
-| Q10 | Responsible-use statement in the docs: Cue is for the presenter's own notes, not for hiding assistance in interviews or exams, or evading proctoring or IT controls | Many "invisible overlay" apps market exactly that; Cue shouldn't be confused with them | Add one paragraph to SCREEN_SHARING.md and the README. |
+| Q9 | Phone remote: confirm it stays out (network listener) in favour of clicker support | Keeps Undercue network-free | Out. |
+| Q10 | Responsible-use statement in the docs: Undercue is for the presenter's own notes, not for hiding assistance in interviews or exams, or evading proctoring or IT controls | Many "invisible overlay" apps market exactly that; Undercue shouldn't be confused with them | Add one paragraph to SCREEN_SHARING.md and the README. |
 | Q11 | ~~Independently confirm the Vosk model hash~~ **Resolved:** matches two independent mirrors; committed in Stage 1. | — | — |
 
 Other risks:
 - **Real-meeting behaviour is still unverified.** Everything about Teams, Zoom, Meet and Webex rests on the checklist below. Never describe protection as guaranteed.
-- Tauri transparent-window bugs (#15947, #16341) may need a workaround outside Cue's control.
+- Tauri transparent-window bugs (#15947, #16341) may need a workaround outside Undercue's control.
 - `vosk-browser` is unmaintained. If WebView2 changes break it, voice following stops until an alternative is ready.
 
 ---
 
 ## 5. Manual test checklist for this Windows PC
 
-Machine: Windows 11 Pro 26H2, build 26300 (Chrome and Edge use WGC capture here; repeat key rows on a Windows 10 or Windows 11 23H2 machine if you have one). For every capture row, record **Local status** (Cue's chip) and **Remote view** (what a second device actually shows) separately. "Protected" only means Windows accepted the flag. Only the remote column proves anything.
+Machine: Windows 11 Pro 26H2, build 26300 (Chrome and Edge use WGC capture here; repeat key rows on a Windows 10 or Windows 11 23H2 machine if you have one). For every capture row, record **Local status** (Undercue's chip) and **Remote view** (what a second device actually shows) separately. "Protected" only means Windows accepted the flag. Only the remote column proves anything.
 
 Record: app versions, `winver` build, sharing option, and a photo of the remote screen for any failure.
 
 | # | Scenario | Local status | Remote view (Pass/Fail/N/A) |
 |---|---|---|---|
 | 1 | Teams desktop: share **entire screen**: teleprompter absent | | |
-| 2 | Teams desktop: share **one window** (not Cue): absent | | |
+| 2 | Teams desktop: share **one window** (not Undercue): absent | | |
 | 3 | Zoom: share screen, capture mode **Auto**: absent | | |
 | 4a | Zoom: **Capture with window filtering** | | |
 | 4b | Zoom: **Advanced capture with window filtering** | | |
@@ -455,26 +461,26 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 | 10 | Status chip says Protected; Settings detail shows no error code | | n/a |
 | 11 | Panic hotkey with Teams focused: hides instantly, shows again, script back | | n/a |
 | 12 | Panic hotkey while the prompter page is busy (right after starting voice following) | | n/a |
-| 13 | Take the panic hotkey in another app first: Cue warns; main-window buttons work | | n/a |
+| 13 | Take the panic hotkey in another app first: Undercue warns; main-window buttons work | | n/a |
 | 14 | Click-through on: clicks reach Teams behind; Ctrl+Alt+T turns it off | | n/a |
 | 15 | Webcam presets Left/Centre/Right on the laptop screen and an external monitor | | n/a |
-| 16 | Two monitors at 100% and 150%: move Cue between them; size correct; still Protected | | |
-| 17 | Disconnect the monitor Cue was on, reopen Meeting Mode: appears on the main display | | n/a |
+| 16 | Two monitors at 100% and 150%: move Undercue between them; size correct; still Protected | | |
+| 17 | Disconnect the monitor Undercue was on, reopen Meeting Mode: appears on the main display | | n/a |
 | 18 | Resolutions 1366×768, 1920×1080, 2560×1440, 4K at 150–200% | | n/a |
-| 19 | Restart Cue: Meeting Mode reopens at the same place and size | | n/a |
+| 19 | Restart Undercue: Meeting Mode reopens at the same place and size | | n/a |
 | 20 | Sleep and wake with Meeting Mode open: on top, Protected, hotkeys work, not black | | |
 | 21 | Voice following with laptop mic, USB headset, Bluetooth headset | | n/a |
 | 22 | Voice following with Teams and Zoom using the same mic at the same time | | n/a |
 | 23 | Voice following with background noise and different speakers/accents | | n/a |
 | 24 | Switch Full / Prompts / Keys while voice following: place kept | | n/a |
 | 25 | Resize and move during a meeting: readable, layout remembered | | n/a |
-| **26** | **Start Cue twice**: today, note what happens (expect a hotkey warning in the second copy); after Stage 2, the first window is focused and one process remains | | n/a |
+| **26** | **Start Undercue twice**: today, note what happens (expect a hotkey warning in the second copy); after Stage 2, the first window is focused and one process remains | | n/a |
 | **27** | **Tray** (after Stage 7): Hide/Show, Turn off click-through, Quit all work with Teams full-screen | | n/a |
-| **28** | **Focus**: with Teams focused, Ctrl+Alt+H twice; Teams keeps focus; holding Space unmutes in Teams and does not pause Cue | | n/a |
+| **28** | **Focus**: with Teams focused, Ctrl+Alt+H twice; Teams keeps focus; holding Space unmutes in Teams and does not pause Undercue | | n/a |
 | **29** | **Transparency**: toggle click-through 20 times, minimise/restore; the window never turns black or shows wallpaper | | |
 | **30** | **Install**: per-user NSIS install without admin; note SmartScreen / Smart App Control behaviour; uninstall leaves nothing except what the uninstaller offers to delete | | n/a |
 | **31** | **Offline**: Wi-Fi off; import a PDF (and a scanned one), present, voice follow; `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` shows nothing (AI off) | | n/a |
-| **32** | **Remote Desktop** into this PC and share: expect Cue **visible** (DWM off), so the docs warning is correct | | |
+| **32** | **Remote Desktop** into this PC and share: expect Undercue **visible** (DWM off), so the docs warning is correct | | |
 | **33** | **Voice model load**: the microphone button starts listening (checks R13: the model `HEAD` request works under Tauri on Windows) | | n/a |
 | **34** | **Large PDF import** (100+ MB) with Meeting Mode open: prompter stays responsive; panic hotkey instant (R3) | | n/a |
 | **35** | **Settings and prompter together**: change theme while moving the prompter; restart; both changes kept (R4) | | n/a |
@@ -483,7 +489,7 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 
 ## 6. Sources
 
-Vault: `Programming Books/Speech and Language Processing.md` (background on speech recognition and WER; nothing Cue-specific was found in the vault).
+Vault: `Programming Books/Speech and Language Processing.md` (background on speech recognition and WER; nothing Undercue-specific was found in the vault).
 
 **Microsoft**
 - SetWindowDisplayAffinity: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity

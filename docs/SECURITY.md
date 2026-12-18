@@ -1,6 +1,6 @@
 # Security and privacy
 
-This document is written so that you or your IT/security team can check what Cue does. Cue has **not** been independently audited, security-tested or approved by any organisation. Please do not treat it as enterprise-approved until your IT team has reviewed it.
+This document is written so that you or your IT/security team can check what Undercue does. Undercue has **not** been independently audited, security-tested or approved by any organisation. Please do not treat it as enterprise-approved until your IT team has reviewed it.
 
 ## Summary
 
@@ -11,16 +11,16 @@ This document is written so that you or your IT/security team can check what Cue
 | Telemetry, analytics, ads, tracking | None. |
 | Microphone | **Only for two optional features, both off until you switch them on:** voice following, and auto-scroll's *pause when I stop talking* (volume only, no recognition). Audio is processed in memory on this computer and never recorded, stored or sent. Microphone access is granted to the teleprompter window only. See [VOICE.md](VOICE.md). |
 | Camera, location, screen recording | Never used. These web permissions are always denied (`on_permission_request` in `src-tauri/src/lib.rs`). |
-| Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered by Cue's native code as soon as the main window has loaded, and stay registered while Cue is running, so the presenter can always hide the script or get the mouse back. Cue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
-| Files | Cue reads only the PDF you choose in the file picker or drag into the window. It writes only inside its own data folder. |
+| Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered by Undercue's native code as soon as the main window has loaded, and stay registered while Undercue is running, so the presenter can always hide the script or get the mouse back. Undercue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
+| Files | Undercue reads only the PDF you choose in the file picker or drag into the window. It writes only inside its own data folder. |
 | Administrator rights | Not needed (per-user installer). |
 | Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. |
-| Microsoft Teams | Not accessed. Cue does not read meetings, messages, audio, video or accounts. |
+| Microsoft Teams | Not accessed. Undercue does not read meetings, messages, audio, video or accounts. |
 | Remote code | None. All code ships in the installer. Nothing is downloaded or evaluated at runtime (`isEvalSupported: false` for pdf.js; the CSP has no `unsafe-eval`). |
 
 ## Data storage
 
-All data is in `%LOCALAPPDATA%\com.cue.teleprompter\` (local, not roaming):
+All data is in `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` (local, not roaming):
 
 ```
 prefs.json               theme, teleprompter settings, window positions, shortcuts, progress per demonstration
@@ -35,11 +35,11 @@ Data is **not encrypted** at rest. It is protected by your Windows account and a
 
 ## Permissions (Tauri capabilities)
 
-Tauri grants each window only the core and plugin permissions listed in `src-tauri/capabilities/`. Cue's own Rust commands (listed below) can currently be called from either window; limiting them per window is planned ([PLAN.md](PLAN.md), Stage 9). Both windows load only Cue's bundled code.
+Tauri grants each window only the core and plugin permissions listed in `src-tauri/capabilities/`. Undercue's own Rust commands (listed below) can currently be called from either window; limiting them per window is planned ([PLAN.md](PLAN.md), Stage 9). Both windows load only Undercue's bundled code.
 
 - **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
 - **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
-- **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Cue's own teleprompter window.
+- **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Undercue's own teleprompter window.
 - **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, validated in Rust with a unit test), `ai_log` (local log, no text unless you opt in).
 - **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `save_prefs`, `data_dir`, `set_capture_exclusion`.
 
@@ -65,9 +65,9 @@ No file-system, shell, HTTP, opener, updater or clipboard plugins are included.
 
 - **Screen-capture exclusion is best-effort** and was not tested in Teams. See [SCREEN_SHARING.md](SCREEN_SHARING.md).
 - The installer is unsigned. SmartScreen will warn until it is signed with a company certificate.
-- Third-party libraries contain URLs that are never used at runtime. For example, tesseract.js has a default CDN path that Cue overrides with bundled files, and the CSP would block it anyway. You can confirm the app is offline with the network check in [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md).
-- PDF parsing uses pdf.js (Mozilla's PDF reader). Like any parser it could contain undiscovered bugs. Only import PDFs from sources you trust, and keep Cue updated by rebuilding with patched dependencies (`npm audit`, `cargo audit`).
+- Third-party libraries contain URLs that are never used at runtime. For example, tesseract.js has a default CDN path that Undercue overrides with bundled files, and the CSP would block it anyway. You can confirm the app is offline with the network check in [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md).
+- PDF parsing uses pdf.js (Mozilla's PDF reader). Like any parser it could contain undiscovered bugs. Only import PDFs from sources you trust, and keep Undercue updated by rebuilding with patched dependencies (`npm audit`, `cargo audit`).
 - Global hotkeys are system-wide while the teleprompter is open, so the same combination will not reach other apps during that time.
 - The speech model is downloaded at **build** time from alphacephei.com (the Vosk project) and checked against the SHA-256 committed in `scripts/vosk-model.sha256` (confirmed against two independent mirrors). The app never downloads it.
-- vosk-browser 0.0.8 (last released 2022) bundles an old `uuid` library that `npm audit` reports (GHSA-w5hq-g745-h8pq, moderate). The advisory concerns `uuid` v3/v5/v6 with a caller-supplied buffer. vosk-browser only calls `v4()`, so Cue is not affected, but the warning will appear in audits.
-- Data at rest is not encrypted by Cue.
+- vosk-browser 0.0.8 (last released 2022) bundles an old `uuid` library that `npm audit` reports (GHSA-w5hq-g745-h8pq, moderate). The advisory concerns `uuid` v3/v5/v6 with a caller-supplied buffer. vosk-browser only calls `v4()`, so Undercue is not affected, but the warning will appear in audits.
+- Data at rest is not encrypted by Undercue.

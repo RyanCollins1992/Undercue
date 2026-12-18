@@ -2,14 +2,14 @@
 
 ## 1. Import a demonstration
 
-1. Open **Cue**.
+1. Open **Undercue**.
 2. Click **Import PDF**, or drag a PDF into the window.
-3. Cue reads the PDF on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
+3. Undercue reads the PDF on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
 4. The editor opens. Check anything marked with an amber **review** note.
 
 Each demonstration keeps its own script and sections. The original PDF is stored separately and is never modified.
 
-**Name:** Cue uses the PDF's title. If the title is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
+**Name:** Undercue uses the PDF's title. If the title is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
 
 ## 2. What the importer produces
 
@@ -28,7 +28,7 @@ Each demonstration keeps its own script and sections. The original PDF is stored
 | Images, figures, tables | A note to check the page, plus "Refer to Figure N" reminders |
 | TBC / TBD / TODO | A review flag |
 
-If no headings are found, Cue creates one section per page and tells you.
+If no headings are found, Undercue creates one section per page and tells you.
 
 ## 3. Edit the script
 
@@ -64,14 +64,14 @@ Click **Start teleprompter** (or **Present** on the library card).
 **Compact mode** shows the section title, main speaking prompt, progress, Previous/Next, expand and hide.
 
 **Pause and resume.** One control pauses whichever is moving the text:
-- **Ctrl + Alt + P** (or Space when the teleprompter has focus) pauses and resumes. With auto-scroll on, it holds the text still. With voice following on, Cue keeps listening but stops following, which is useful while you answer a question. Anything said while paused is ignored when you resume, so it can't make the text jump.
+- **Ctrl + Alt + P** (or Space when the teleprompter has focus) pauses and resumes. With auto-scroll on, it holds the text still. With voice following on, Undercue keeps listening but stops following, which is useful while you answer a question. Anything said while paused is ignored when you resume, so it can't make the text jump.
 - **Pause while the pointer is over the text** (on by default): auto-scroll holds still while your mouse is over the script, so you can read or scroll by hand.
 - **Pause when I stop talking** (off by default, Display panel): auto-scroll moves only while you are speaking and waits when you stop. It uses microphone volume only (no speech recognition) and adapts to background noise such as fans.
 - Scrolling by hand always wins. Auto-scroll eases in and out instead of jerking, and a strip above the footer always says why it's paused, with quick − / + speed buttons.
 
-**Voice following (optional).** Click the microphone button to have Cue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. See [VOICE.md](VOICE.md).
+**Voice following (optional).** Click the microphone button to have Undercue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. See [VOICE.md](VOICE.md).
 
-Cue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
+Undercue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
 
 The window can be dragged by its header and resized from the bottom-right corner, and it remembers its position and size separately for compact and expanded mode. If a saved position is on a monitor that is no longer connected, the window reappears on screen.
 
@@ -92,7 +92,7 @@ These work even while Teams or your browser has focus. Change them in **Settings
 | Voice following on / off | Ctrl + Alt + V |
 | Pause / resume (auto-scroll or voice following) | Ctrl + Alt + P (or Space when the teleprompter has focus) |
 
-Panic hide/show and click-through are registered by Cue's native code as soon as the main window opens, and stay active while Cue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
+Panic hide/show and click-through are registered by Undercue's native code as soon as the main window opens, and stay active while Undercue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
 
 For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md)).
 

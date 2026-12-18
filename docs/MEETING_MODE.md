@@ -4,13 +4,13 @@ Meeting Mode is a compact teleprompter for Teams, Zoom, Google Meet, Webex, webi
 
 ## Using it
 
-1. Open Cue.
+1. Open Undercue.
 2. Find your script in the library.
 3. Click **Meeting mode** on the script card (or in the editor).
 4. Join your meeting as usual.
 5. Present. Press **Ctrl + Alt + H** at any time to hide the script instantly, and press it again to bring it back.
 
-The first time, Cue places the window at the top centre of your main display, under a typical laptop or monitor webcam. Move or resize it as you like. Cue remembers the Meeting Mode position, size and display separately from the normal teleprompter, and restores them next time. If that display is no longer connected, it places the window under the webcam of the main display instead.
+The first time, Undercue places the window at the top centre of your main display, under a typical laptop or monitor webcam. Move or resize it as you like. Undercue remembers the Meeting Mode position, size and display separately from the normal teleprompter, and restores them next time. If that display is no longer connected, it places the window under the webcam of the main display instead.
 
 ## What is on screen
 
@@ -38,18 +38,18 @@ Prompts and keywords are taken from your own script by fixed rules. Every word s
 - **Display:** which monitor to use, when more than one is connected.
 - **Text:** left-aligned or centred, text size, reading-line height (15–60%), background opacity.
 - **Lock position and size**, and **Show timer**.
-- **Microphone:** which microphone voice following and "pause when I stop talking" use. If the chosen one is unplugged, Cue falls back to the system default.
+- **Microphone:** which microphone voice following and "pause when I stop talking" use. If the chosen one is unplugged, Undercue falls back to the system default.
 - **Hide from screen capture**, with the exact status and any Windows error code.
 - **Click-through** (see below).
 
 ## Panic hide
 
 - **Ctrl + Alt + H** (configurable in Settings) works while Teams, Zoom or any other app is focused.
-- It is registered by Cue's native code, not the web page, so it still works if the teleprompter page is busy.
+- It is registered by Undercue's native code, not the web page, so it still works if the teleprompter page is busy.
 - Hiding first blanks the script, then hides the window. Voice following and auto-scroll stop. The app keeps running.
 - Pressing it again shows the window. Capture protection is re-checked before the window becomes visible, and click-through is switched off.
 - **Fallbacks:**
-  - While the teleprompter is open, the main Cue window shows a control bar with **Hide/Show**, **Turn off click-through** and **End**.
+  - While the teleprompter is open, the main Undercue window shows a control bar with **Hide/Show**, **Turn off click-through** and **End**.
   - If another app already uses the hotkey, the bar says so, and the buttons do the same job.
   - The eye button in the teleprompter's own top bar also hides it.
 
@@ -62,9 +62,9 @@ Click-through lets mouse clicks pass through the teleprompter to the window behi
 - While it is on, the teleprompter shows a dashed outline and a "Click-through on" badge. The main window's bar also has a **Turn off click-through** button.
 - Showing the window with the panic hotkey always switches it off.
 
-## Screen-capture protection: what Cue can and cannot tell you
+## Screen-capture protection: what Undercue can and cannot tell you
 
-Cue reports **what the operating system accepted**, not what your meeting's viewers receive. Those are different things: each meeting app captures the screen in its own way. The only real proof is to look at your shared screen from a second device.
+Undercue reports **what the operating system accepted**, not what your meeting's viewers receive. Those are different things: each meeting app captures the screen in its own way. The only real proof is to look at your shared screen from a second device.
 
 | Status | Meaning |
 |---|---|
@@ -74,7 +74,7 @@ Cue reports **what the operating system accepted**, not what your meeting's view
 | **Visible** (red) | Protection is off, or the OS refused it. The window **will** appear if you share your whole screen. |
 | **Preview** (grey) | Not running in the desktop app (development preview). |
 
-While the teleprompter is visible, Cue re-checks protection every 4 seconds and puts it back if it has been lost. It also re-checks it after the window moves to a display with a different scale, and before every show. If it had to restore protection, a notice says so.
+While the teleprompter is visible, Undercue re-checks protection every 4 seconds and puts it back if it has been lost. It also re-checks it after the window moves to a display with a different scale, and before every show. If it had to restore protection, a notice says so.
 
 **Safest setup on every system:** share only the application window you are demonstrating, not your whole screen.
 
@@ -89,20 +89,20 @@ While the teleprompter is visible, Cue re-checks protection every 4 seconds and 
 **Windows 10 before version 2004:** only masking is available, so viewers may see a blank box.
 
 **macOS** (not packaged or tested yet)
-- Cue uses the standard `NSWindow` sharing setting (`sharingType = none`) through Tauri.
+- Undercue uses the standard `NSWindow` sharing setting (`sharingType = none`) through Tauri.
 - Apple has stated there is currently no public API that prevents a window from being captured by ScreenCaptureKit, which macOS 15+ meeting apps use. Expect the teleprompter to be **visible** to viewers in most macOS sharing scenarios.
-- Cue uses no private APIs or workarounds.
+- Undercue uses no private APIs or workarounds.
 
 **Linux:** no capture protection (shown as Preview/Visible).
 
 ## Manual test matrix
 
-These need real hardware, real meetings, and a second device to watch the remote view. Record **Pass**, **Fail** or **N/A** with the app versions you used. Cue's own status chip is the "local" column. The "remote" column is what a participant actually sees.
+These need real hardware, real meetings, and a second device to watch the remote view. Record **Pass**, **Fail** or **N/A** with the app versions you used. Undercue's own status chip is the "local" column. The "remote" column is what a participant actually sees.
 
 | # | Scenario | Windows 11 | Windows 10 (2004+) | macOS 15+ |
 |---|---|---|---|---|
 | 1 | Teams desktop: share **entire screen**: teleprompter absent in the remote view | | | |
-| 2 | Teams desktop: share **one window** (not Cue): absent | | | |
+| 2 | Teams desktop: share **one window** (not Undercue): absent | | | |
 | 3 | Zoom: share screen (default capture mode): absent | | | |
 | 4 | Zoom: Advanced → each "screen capture mode": absent | | | |
 | 5 | Google Meet in Chrome: entire screen: absent | | | |
@@ -113,13 +113,13 @@ These need real hardware, real meetings, and a second device to watch the remote
 | 10 | Status chip says Protected, and the Settings detail shows no error code | | | |
 | 11 | Panic hotkey with Teams focused: hides instantly, shows again, script back | | | |
 | 12 | Panic hotkey while the prompter page is busy (e.g. right after opening voice following) | | | |
-| 13 | Take the panic hotkey in another app first: Cue warns, main-window buttons work | | | |
+| 13 | Take the panic hotkey in another app first: Undercue warns, main-window buttons work | | | |
 | 14 | Click-through on: clicks reach the Teams window behind; Ctrl+Alt+T turns it off | | | |
 | 15 | Webcam presets Left/Centre/Right on a laptop screen and on an external monitor | | | |
-| 16 | Two monitors with different scaling (100% / 150%): move Cue between them, protection stays Protected | | | |
-| 17 | Disconnect the monitor Cue was on, reopen Meeting Mode: it appears on the main display | | | |
+| 16 | Two monitors with different scaling (100% / 150%): move Undercue between them, protection stays Protected | | | |
+| 17 | Disconnect the monitor Undercue was on, reopen Meeting Mode: it appears on the main display | | | |
 | 18 | Resolutions 1366×768, 1920×1080, 2560×1440, 4K at 150–200% | | | |
-| 19 | Restart Cue: Meeting Mode reopens at the same place and size | | | |
+| 19 | Restart Undercue: Meeting Mode reopens at the same place and size | | | |
 | 20 | Sleep and wake with Meeting Mode open: still on top, still Protected, hotkeys still work | | | |
 | 21 | Voice following with a laptop mic, a USB headset and a Bluetooth headset (choose each in ⚙) | | | |
 | 22 | Voice following with Teams and Zoom using the same microphone at the same time | | | |

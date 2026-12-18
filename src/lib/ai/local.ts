@@ -6,7 +6,7 @@ import type { AiProvider, ChatRequest, ChatResponse } from './types';
 
 export interface LocalProvider extends AiProvider { listModels(): Promise<string[]> }
 
-const desktopOnly = () => Promise.reject(new Error('The AI assistant works in the Cue desktop app.'));
+const desktopOnly = () => Promise.reject(new Error('The AI assistant works in the Undercue desktop app.'));
 
 export function localProvider(endpoint: string): LocalProvider {
   if (!isTauri()) return { complete: desktopOnly, listModels: desktopOnly };

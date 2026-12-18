@@ -1,13 +1,13 @@
 [package]
-name = "cue"
+name = "undercue"
 version = "1.0.0"
-description = "Cue — offline floating presenter teleprompter"
+description = "Undercue — free, offline floating teleprompter"
 edition = "2021"
 rust-version = "1.80"
 license = "MIT"
 
 [lib]
-name = "cue_lib"
+name = "undercue_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

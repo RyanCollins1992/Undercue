@@ -13,13 +13,13 @@ It is **off by default**. Turn it on in **Settings → AI assistant**, then use 
 |---|---|---|
 | **Off** (default) | No AI features | None |
 | **Local model** | A free model on your own computer through [Ollama](https://ollama.com). Ollama installs without admin rights | Only to `127.0.0.1` on your machine. The HTTP client is built **without TLS** and with proxies disabled, so it cannot reach the internet |
-| **Copy prompt** | Cue builds the prompt. You paste it into an AI tool your company approves, then paste the reply back. Cue checks the reply the same way | None from Cue |
+| **Copy prompt** | Undercue builds the prompt. You paste it into an AI tool your company approves, then paste the reply back. Undercue checks the reply the same way | None from Undercue |
 
 ### Setting up the local model (once)
 
 1. Install Ollama (per-user installer, no admin rights).
 2. In a terminal: `ollama pull phi4-mini` (about 2.5 GB, MIT licence).
-3. In Cue: **Settings → AI assistant → Local model → Check**, then pick the model.
+3. In Undercue: **Settings → AI assistant → Local model → Check**, then pick the model.
 
 Any OpenAI-compatible server on your own machine also works (Foundry Local, LM Studio). Enter its `http://127.0.0.1:<port>` address.
 
@@ -39,7 +39,7 @@ section notes ──► numbered SOURCE items (S1, S2 …)        what is sent i
 
 These are the techniques from the AI Developer Programme, applied:
 
-| Course idea | Where in Cue |
+| Course idea | Where in Undercue |
 |---|---|
 | Prompt template with MUST / MUST NOT / PREFER (PEP p10–11) | `src/lib/ai/prompt.ts` |
 | Delimiters / XML tags; treat retrieved text as data (OAI p12, RAGF p10, HAL p4) | SOURCE items are escaped so they can't close the tag |
@@ -73,7 +73,7 @@ As a check that the bar works, the deliberately naive fake model in `tests/e2e/f
 
 ## The local log
 
-`%LOCALAPPDATA%\com.cue.teleprompter\ai-log.jsonl` records:
+`%LOCALAPPDATA%\io.github.ryancollins1992.undercue\ai-log.jsonl` records:
 - for each request: task, model, prompt version, attempts, time, token counts, `finish_reason`, and whether the fact check passed;
 - for each review: whether you accepted the suggestion, how many paragraphs you kept, and whether you edited them.
 

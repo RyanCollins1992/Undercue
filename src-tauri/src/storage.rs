@@ -1,7 +1,7 @@
-//! Local storage for Cue.
+//! Local storage for Undercue.
 //!
 //! Layout (inside the per-user app data folder, e.g.
-//! `%LOCALAPPDATA%\com.cue.teleprompter\` on Windows — local, not roaming):
+//! `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` on Windows — local, not roaming):
 //!
 //! ```text
 //! prefs.json                 user preferences and window settings

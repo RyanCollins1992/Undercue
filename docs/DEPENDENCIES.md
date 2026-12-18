@@ -2,14 +2,14 @@
 
 Every direct dependency is listed below. Exact versions, including transitive ones, are pinned with integrity hashes in `package-lock.json` (npm) and `src-tauri/Cargo.lock` (Rust).
 
-**None of these components makes internet connections in Cue.** The only network code is the optional AI assistant's connection to a model on your own computer (`src-tauri/src/ai.rs`, loopback only, no TLS). The Content-Security-Policy blocks external hosts, and every asset (PDF fonts, OCR engine, OCR language data, speech model) is bundled.
+**None of these components makes internet connections in Undercue.** The only network code is the optional AI assistant's connection to a model on your own computer (`src-tauri/src/ai.rs`, loopback only, no TLS). The Content-Security-Policy blocks external hosts, and every asset (PDF fonts, OCR engine, OCR language data, speech model) is bundled.
 
 ## Shipped in the app — JavaScript (runs inside WebView2)
 
 | Package | Version | Licence | Purpose | Source | Permissions / external communication |
 |---|---|---|---|---|---|
 | react, react-dom | 19.3.1 | MIT | User interface | github.com/facebook/react | None |
-| @tauri-apps/api | 2.13.0 | MIT / Apache-2.0 | Calls Cue's own Rust commands; window control; events between Cue's two windows | github.com/tauri-apps/tauri | Only what the capability files allow |
+| @tauri-apps/api | 2.13.0 | MIT / Apache-2.0 | Calls Undercue's own Rust commands; window control; events between Undercue's two windows | github.com/tauri-apps/tauri | Only what the capability files allow |
 | @tauri-apps/plugin-global-shortcut | 2.4.1 | MIT / Apache-2.0 | Registers the user's configured hotkeys | github.com/tauri-apps/plugins-workspace | Registers listed key combinations with Windows; no network |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Reads PDF text, fonts and page images | github.com/mozilla/pdf.js | None (eval disabled; fonts/cmaps bundled) |
 | tesseract.js, tesseract.js-core | 7.0.0 | Apache-2.0 | Offline OCR for scanned pages (loaded only when needed) | github.com/naptha/tesseract.js | None. Its default CDN paths are overridden with bundled files |
@@ -22,7 +22,7 @@ Every direct dependency is listed below. Exact versions, including transitive on
 
 | Crate | Version | Licence | Purpose | External communication |
 |---|---|---|---|---|
-| tauri | 2.x (lock: 2.13.0) | MIT / Apache-2.0 | Desktop shell, WebView2 window, IPC | None used by Cue |
+| tauri | 2.x (lock: 2.13.0) | MIT / Apache-2.0 | Desktop shell, WebView2 window, IPC | None used by Undercue |
 | tauri-plugin-global-shortcut | 2.x | MIT / Apache-2.0 | Hotkey registration (uses `global-hotkey` → Win32 `RegisterHotKey`) | None |
 | serde, serde_json | 1.x | MIT / Apache-2.0 | JSON reading/writing | None |
 | ureq | 3.x (no default features: **no TLS**, JSON only) | MIT / Apache-2.0 | HTTP client for the optional AI assistant's local model connection | Plain HTTP to `127.0.0.1` only, enforced in `src/ai.rs`; cannot make HTTPS connections |
@@ -45,7 +45,7 @@ Tauri pulls in about 330 transitive crates (e.g. `tao`, `wry`, `webview2-com`, `
 
 | Component | Notes |
 |---|---|
-| Microsoft Edge WebView2 Runtime | Part of Windows 10/11 and maintained by Windows Update. Cue's installer does not download it. |
+| Microsoft Edge WebView2 Runtime | Part of Windows 10/11 and maintained by Windows Update. Undercue's installer does not download it. |
 
 ## Checking for vulnerabilities
 
@@ -54,4 +54,4 @@ npm audit --omit=dev
 cargo audit --file src-tauri/Cargo.lock
 ```
 
-`npm audit --omit=dev` reports 2 moderate findings, both from the old `uuid` declared by vosk-browser. Cue is not affected (see [SECURITY.md](SECURITY.md), Known limitations). There are no other findings.
+`npm audit --omit=dev` reports 2 moderate findings, both from the old `uuid` declared by vosk-browser. Undercue is not affected (see [SECURITY.md](SECURITY.md), Known limitations). There are no other findings.

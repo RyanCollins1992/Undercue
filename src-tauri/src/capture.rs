@@ -109,7 +109,7 @@ mod imp {
             let mut pid: u32 = 0;
             GetWindowThreadProcessId(hwnd, &mut pid);
             if pid != GetCurrentProcessId() {
-                return Err("The window does not belong to Cue".into());
+                return Err("The window does not belong to Undercue".into());
             }
         }
         Ok(hwnd)
