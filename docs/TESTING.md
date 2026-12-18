@@ -15,7 +15,8 @@
 | AI end-to-end (real app + fake local server) | `tests/e2e/e2e_ai.py` | Request goes only to 127.0.0.1 with a JSON schema and a low temperature; invented claim flagged red and cleared by editing; applied only on approval; Undo; Discard; log has no text |
 | Meeting Mode (unit) | `npm test` | Smart prompts and keywords use only script words, in order (filler removed, long sentences cut at a pause, names and numbers kept); webcam placement on high-DPI, negative-coordinate and small monitors |
 | Voice-following benchmark | `npx vitest run tests/voice-bench.test.ts --silent=false` | Simulated presenters: clean read, 15% misheard + 8% dropped words, skipped sentence, aside then resume (reports Off script), interruption containing script words, repeated phrases, re-reading, jumping ahead; prints a table (final position, lag, words ahead of the speaker, backward jumps) |
-| Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Demonstration ids cannot escape the data folder; the AI gateway accepts loopback http addresses only |
+| Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Script ids cannot escape the data folder; the AI gateway accepts loopback http addresses only; saving replaces a file whole and leaves no temporary files, even when it fails; eight threads saving the same file at once leave one writer's complete content; the library skips folders with bad names and damaged files |
+| Storage order (unit) | `npm test` | Each window's file calls finish in the order they were made, one at a time, even when an earlier call is slower; a failed call doesn't block the next; separate windows don't wait for each other |
 | End-to-end (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
 
 ## Results on Windows 11 (first Windows build)
@@ -62,6 +63,7 @@ The app was built and tested on Linux. These need a real Windows 10/11 machine:
 | Multiple monitors and different scaling (e.g. 100% + 150%) | Move the window to the second screen, close it, reopen it. It should return there. Unplug the monitor and reopen. It should come back on screen |
 | Global hotkeys while Teams has focus | Ctrl+Alt+PgDn / PgUp / H with Teams focused |
 | Hotkey conflicts with company tools | A warning appears in the teleprompter's Display panel if a hotkey is taken |
+| Large PDF doesn't freeze the teleprompter | Open Meeting Mode, then import a large PDF (100 MB or more) in the main window. While it is being saved, press the panic hotkey (Ctrl+Alt+H): the teleprompter hides at once |
 | Only one copy runs | Start Undercue, minimise it, start it again: the first window comes back to the front and only one `undercue.exe` remains |
 | Clean uninstall | Settings → Apps → Undercue → Uninstall, then check `%LOCALAPPDATA%` |
 | AI assistant with a real model | Install Ollama, `ollama pull phi4-mini`, run `npm run eval:ai`, then try ✦ on your demo plan |

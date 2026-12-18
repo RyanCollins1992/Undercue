@@ -11,10 +11,16 @@
 //!
 //! Every path is built from a validated demo id, so the frontend can never
 //! read or write outside this folder.
+//!
+//! The file commands run off the main thread (`#[tauri::command(async)]`), so
+//! reading or saving a large PDF never freezes the windows or delays the safety
+//! hotkeys. Commands that change files take one shared write lock, so writes
+//! still happen one at a time, exactly as when they ran on the main thread.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -22,6 +28,15 @@ use tauri::{AppHandle, Manager};
 
 const MAX_PDF_BYTES: usize = 200 * 1024 * 1024; // 200 MB
 const MAX_JSON_BYTES: usize = 20 * 1024 * 1024; // 20 MB
+
+/// Held by every command that creates, replaces or deletes files.
+static WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+fn write_lock() -> MutexGuard<'static, ()> {
+    // A panic while holding the lock leaves no shared state to repair: every
+    // write goes through a temporary file and a rename.
+    WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn root(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
@@ -57,21 +72,28 @@ fn demo_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
 }
 
 /// Write to a temporary file then rename, so a crash mid-write never leaves a
-/// half-written file behind.
+/// half-written file behind. Takes the write lock.
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let _guard = write_lock();
     let tmp = path.with_extension("tmp");
-    {
+    let written = (|| {
         let mut f = fs::File::create(&tmp).map_err(|e| format!("Could not write file: {e}"))?;
         f.write_all(bytes).map_err(|e| format!("Could not write file: {e}"))?;
         f.sync_all().ok();
+        Ok::<(), String>(())
+    })();
+    let result = written.and_then(|()| fs::rename(&tmp, path).map_err(|e| format!("Could not save file: {e}")));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
     }
-    fs::rename(&tmp, path).map_err(|e| format!("Could not save file: {e}"))
+    result
 }
 
-#[tauri::command]
-pub fn list_demos(app: AppHandle) -> Result<Vec<Value>, String> {
+/// Every readable `<id>/demo.json` under `dir`. Folders with an invalid id and
+/// files that are not valid JSON are skipped.
+fn read_demos(dir: &Path) -> Result<Vec<Value>, String> {
     let mut out = Vec::new();
-    let entries = fs::read_dir(demos_dir(&app)?).map_err(|e| e.to_string())?;
+    let entries = fs::read_dir(dir).map_err(|e| e.to_string())?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         if valid_id(&name).is_err() {
@@ -87,14 +109,19 @@ pub fn list_demos(app: AppHandle) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
+pub fn list_demos(app: AppHandle) -> Result<Vec<Value>, String> {
+    read_demos(&demos_dir(&app)?)
+}
+
+#[tauri::command(async)]
 pub fn load_demo(app: AppHandle, id: String) -> Result<Value, String> {
     let file = demo_dir(&app, &id)?.join("demo.json");
     let text = fs::read_to_string(&file).map_err(|_| "Demonstration not found".to_string())?;
     serde_json::from_str(&text).map_err(|e| format!("Demonstration file is damaged: {e}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_demo(app: AppHandle, id: String, demo: Value) -> Result<(), String> {
     let dir = demo_dir(&app, &id)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -105,9 +132,10 @@ pub fn save_demo(app: AppHandle, id: String, demo: Value) -> Result<(), String> 
     atomic_write(&dir.join("demo.json"), &bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_demo(app: AppHandle, id: String) -> Result<(), String> {
     let dir = demo_dir(&app, &id)?;
+    let _guard = write_lock();
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|e| format!("Could not delete: {e}"))?;
     }
@@ -116,7 +144,7 @@ pub fn delete_demo(app: AppHandle, id: String) -> Result<(), String> {
 
 /// Receives the PDF as a raw binary body (no JSON encoding), with the demo id
 /// in the `x-demo-id` header.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_source_pdf(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     let id = request
         .headers()
@@ -138,14 +166,14 @@ pub fn save_source_pdf(app: AppHandle, request: Request<'_>) -> Result<(), Strin
     atomic_write(&dir.join("source.pdf"), bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_source_pdf(app: AppHandle, id: String) -> Result<Response, String> {
     let file = demo_dir(&app, &id)?.join("source.pdf");
     let bytes = fs::read(&file).map_err(|_| "No source PDF stored for this demonstration".to_string())?;
     Ok(Response::new(bytes))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn copy_source_pdf(app: AppHandle, from_id: String, to_id: String) -> Result<(), String> {
     let from = demo_dir(&app, &from_id)?.join("source.pdf");
     if !from.exists() {
@@ -153,11 +181,12 @@ pub fn copy_source_pdf(app: AppHandle, from_id: String, to_id: String) -> Result
     }
     let to_dir = demo_dir(&app, &to_id)?;
     fs::create_dir_all(&to_dir).map_err(|e| e.to_string())?;
+    let _guard = write_lock();
     fs::copy(&from, to_dir.join("source.pdf")).map_err(|e| e.to_string())?;
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_prefs(app: AppHandle) -> Result<Value, String> {
     let file = root(&app)?.join("prefs.json");
     match fs::read_to_string(&file) {
@@ -166,7 +195,7 @@ pub fn load_prefs(app: AppHandle) -> Result<Value, String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_prefs(app: AppHandle, prefs: Value) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(&prefs).map_err(|e| e.to_string())?;
     if bytes.len() > MAX_JSON_BYTES {
@@ -183,7 +212,94 @@ pub fn data_dir(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_id;
+    use super::{atomic_write, read_demos, valid_id};
+    use std::fs;
+    use std::path::PathBuf;
+
+    /// A fresh, empty folder under the system temp folder (no extra crates).
+    fn temp_folder(name: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("undercue-test-{name}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn leftover_tmp_files(dir: &PathBuf) -> Vec<String> {
+        fs::read_dir(dir).unwrap().flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect()
+    }
+
+    #[test]
+    fn atomic_write_creates_and_replaces_without_leftovers() {
+        let dir = temp_folder("write");
+        let file = dir.join("demo.json");
+        atomic_write(&file, b"first").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"first");
+        atomic_write(&file, b"second, longer").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"second, longer");
+        assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn atomic_write_reports_failure_and_cleans_up() {
+        let dir = temp_folder("fail");
+        // The target is a folder, so the final rename must fail.
+        let target = dir.join("demo.json");
+        fs::create_dir_all(target.join("inner")).unwrap();
+        assert!(atomic_write(&target, b"data").is_err());
+        assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_writes_leave_one_complete_file() {
+        // Commands now run on several threads at once. Whatever the order, the
+        // file must end up as exactly one writer's complete content.
+        let dir = temp_folder("concurrent");
+        let file = dir.join("prefs.json");
+        let size = 256 * 1024;
+        let handles: Vec<_> = (0u8..8)
+            .map(|i| {
+                let file = file.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..10 {
+                        atomic_write(&file, &vec![b'a' + i; size]).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        let bytes = fs::read(&file).unwrap();
+        assert_eq!(bytes.len(), size);
+        assert!(bytes.iter().all(|&b| b == bytes[0]), "file mixes two writers' content");
+        assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn read_demos_skips_bad_folders_and_files() {
+        let dir = temp_folder("read");
+        let good = dir.join("3f2b9c1e-7a1d-4c2e-9a77-0e0c1d2b3a4f");
+        fs::create_dir_all(&good).unwrap();
+        atomic_write(&good.join("demo.json"), br#"{"id":"3f2b9c1e-7a1d-4c2e-9a77-0e0c1d2b3a4f","name":"Toast"}"#).unwrap();
+        let broken = dir.join("aaaa-bbbb");
+        fs::create_dir_all(&broken).unwrap();
+        fs::write(broken.join("demo.json"), b"{ not json").unwrap();
+        let bad_name = dir.join("not valid!");
+        fs::create_dir_all(&bad_name).unwrap();
+        fs::write(bad_name.join("demo.json"), br#"{"name":"should be skipped"}"#).unwrap();
+        fs::create_dir_all(dir.join("empty-folder")).unwrap();
+
+        let demos = read_demos(&dir).unwrap();
+        assert_eq!(demos.len(), 1);
+        assert_eq!(demos[0]["name"], "Toast");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn ids_cannot_escape_data_folder() {
