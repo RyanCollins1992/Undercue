@@ -5,6 +5,8 @@
 //!
 //! ```text
 //! prefs.json                 user preferences and window settings
+//! prefs.json.bak             the previous settings, kept before each change
+//! prefs.damaged.json         a damaged settings file, kept for inspection
 //! demos/<id>/demo.json       presenter script + section structure
 //! demos/<id>/source.pdf      original PDF exactly as imported (never modified)
 //! ```
@@ -18,11 +20,11 @@
 //! still happen one at a time, exactly as when they ran on the main thread.
 
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager};
 
@@ -37,6 +39,15 @@ fn write_lock() -> MutexGuard<'static, ()> {
     // write goes through a temporary file and a rename.
     WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
+
+/// Held while settings are read, changed and written back, so changes from the
+/// main window and the teleprompter are applied one after the other and
+/// neither is lost. Always taken before `WRITE_LOCK`, never after it.
+static PREFS_LOCK: Mutex<()> = Mutex::new(());
+
+const PREFS_FILE: &str = "prefs.json";
+const PREFS_BACKUP: &str = "prefs.json.bak";
+const PREFS_DAMAGED: &str = "prefs.damaged.json";
 
 fn root(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
@@ -186,22 +197,129 @@ pub fn copy_source_pdf(app: AppHandle, from_id: String, to_id: String) -> Result
     Ok(())
 }
 
-#[tauri::command(async)]
-pub fn load_prefs(app: AppHandle) -> Result<Value, String> {
-    let file = root(&app)?.join("prefs.json");
-    match fs::read_to_string(&file) {
-        Ok(text) => Ok(serde_json::from_str(&text).unwrap_or(Value::Null)),
-        Err(_) => Ok(Value::Null),
+/// Applies a JSON merge patch (RFC 7396): objects are merged key by key, `null`
+/// removes a key, and anything else (including arrays) replaces the old value.
+fn merge_patch(target: &mut Value, patch: &Value) {
+    let Value::Object(changes) = patch else {
+        *target = patch.clone();
+        return;
+    };
+    if !target.is_object() {
+        *target = Value::Object(Default::default());
+    }
+    let fields = target.as_object_mut().expect("target is an object");
+    for (key, value) in changes {
+        if value.is_null() {
+            fields.remove(key);
+        } else {
+            merge_patch(fields.entry(key.clone()).or_insert(Value::Null), value);
+        }
     }
 }
 
-#[tauri::command(async)]
-pub fn save_prefs(app: AppHandle, prefs: Value) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(&prefs).map_err(|e| e.to_string())?;
+/// What happened to a damaged settings file, so the app can tell the user.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum PrefsNotice {
+    /// The last good copy (prefs.json.bak) was put back.
+    Restored,
+    /// No good copy existed, so settings went back to the defaults.
+    Reset,
+}
+
+impl PrefsNotice {
+    fn as_str(self) -> &'static str {
+        match self {
+            PrefsNotice::Restored => "restored",
+            PrefsNotice::Reset => "reset",
+        }
+    }
+}
+
+/// How to treat a settings file that exists but can't be read (for example,
+/// locked by another program). Not the same as a damaged file.
+#[derive(Clone, Copy)]
+enum Unreadable {
+    /// Use the defaults for now and leave the file alone (loading).
+    UseDefaults,
+    /// Refuse, so the file is never overwritten with defaults (saving).
+    Fail,
+}
+
+/// Reads the settings. A damaged file is kept as prefs.damaged.json and
+/// replaced by the last good copy, or by an empty object (the defaults) if
+/// there is none. The caller must hold `PREFS_LOCK`.
+fn read_prefs(dir: &Path, unreadable: Unreadable) -> Result<(Value, Option<PrefsNotice>), String> {
+    let file = dir.join(PREFS_FILE);
+    let bytes = match fs::read(&file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok((Value::Null, None)),
+        Err(e) => {
+            return match unreadable {
+                Unreadable::UseDefaults => Ok((Value::Null, None)),
+                Unreadable::Fail => Err(format!("Could not read your settings: {e}")),
+            }
+        }
+    };
+    if let Ok(value @ Value::Object(_)) = serde_json::from_slice::<Value>(&bytes) {
+        return Ok((value, None));
+    }
+    atomic_write(&dir.join(PREFS_DAMAGED), &bytes)?;
+    let backup = fs::read(dir.join(PREFS_BACKUP))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .filter(Value::is_object);
+    let (value, notice) = match backup {
+        Some(v) => (v, PrefsNotice::Restored),
+        None => (json!({}), PrefsNotice::Reset),
+    };
+    let repaired = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
+    atomic_write(&file, &repaired)?;
+    Ok((value, Some(notice)))
+}
+
+/// Applies `patch` to the saved settings and returns the result. The previous
+/// settings are kept as prefs.json.bak first.
+fn update_prefs_in(dir: &Path, patch: &Value) -> Result<(Value, Option<PrefsNotice>), String> {
+    if !patch.is_object() {
+        return Err("Settings changes must be an object".into());
+    }
+    let _guard = PREFS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (before, notice) = read_prefs(dir, Unreadable::Fail)?;
+    let mut after = before.clone();
+    merge_patch(&mut after, patch);
+    let bytes = serde_json::to_vec_pretty(&after).map_err(|e| e.to_string())?;
     if bytes.len() > MAX_JSON_BYTES {
         return Err("Preferences too large".into());
     }
-    atomic_write(&root(&app)?.join("prefs.json"), &bytes)
+    if before.is_object() {
+        let old = serde_json::to_vec_pretty(&before).map_err(|e| e.to_string())?;
+        atomic_write(&dir.join(PREFS_BACKUP), &old)?;
+    }
+    atomic_write(&dir.join(PREFS_FILE), &bytes)?;
+    Ok((after, notice))
+}
+
+fn prefs_reply(prefs: Value, notice: Option<PrefsNotice>) -> Value {
+    json!({ "prefs": prefs, "notice": notice.map(PrefsNotice::as_str) })
+}
+
+/// Returns `{ prefs, notice }`. `notice` is "restored" or "reset" when a damaged
+/// settings file was just repaired, otherwise null.
+#[tauri::command(async)]
+pub fn load_prefs(app: AppHandle) -> Result<Value, String> {
+    let dir = root(&app)?;
+    let _guard = PREFS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (prefs, notice) = read_prefs(&dir, Unreadable::UseDefaults)?;
+    Ok(prefs_reply(prefs, notice))
+}
+
+/// Applies only the settings that changed (a JSON merge patch) to the latest
+/// saved settings, so two windows changing different settings never undo each
+/// other. Returns `{ prefs, notice }` like `load_prefs`.
+#[tauri::command(async)]
+pub fn update_prefs(app: AppHandle, patch: Value) -> Result<Value, String> {
+    let (prefs, notice) = update_prefs_in(&root(&app)?, &patch)?;
+    Ok(prefs_reply(prefs, notice))
 }
 
 /// Shown in Settings so the user can see exactly where their data lives.
@@ -212,7 +330,8 @@ pub fn data_dir(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{atomic_write, read_demos, valid_id};
+    use super::{atomic_write, merge_patch, read_demos, read_prefs, update_prefs_in, valid_id, PrefsNotice, Unreadable};
+    use serde_json::{json, Value};
     use std::fs;
     use std::path::PathBuf;
 
@@ -278,6 +397,111 @@ mod tests {
         assert_eq!(bytes.len(), size);
         assert!(bytes.iter().all(|&b| b == bytes[0]), "file mixes two writers' content");
         assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn merge_patch_follows_rfc_7396() {
+        // The test cases from RFC 7396, appendix A.
+        let cases = [
+            (json!({"a":"b"}), json!({"a":"c"}), json!({"a":"c"})),
+            (json!({"a":"b"}), json!({"b":"c"}), json!({"a":"b","b":"c"})),
+            (json!({"a":"b"}), json!({"a":null}), json!({})),
+            (json!({"a":"b","b":"c"}), json!({"a":null}), json!({"b":"c"})),
+            (json!({"a":["b"]}), json!({"a":"c"}), json!({"a":"c"})),
+            (json!({"a":"c"}), json!({"a":["b"]}), json!({"a":["b"]})),
+            (json!({"a":{"b":"c"}}), json!({"a":{"b":"d","c":null}}), json!({"a":{"b":"d"}})),
+            (json!({"a":[{"b":"c"}]}), json!({"a":[1]}), json!({"a":[1]})),
+            (json!(["a","b"]), json!(["c","d"]), json!(["c","d"])),
+            (json!({"a":"b"}), json!(["c"]), json!(["c"])),
+            (json!({"a":"foo"}), json!(null), json!(null)),
+            (json!({"a":"foo"}), json!("bar"), json!("bar")),
+            (json!({"e":null}), json!({"a":1}), json!({"e":null,"a":1})),
+            (json!([1,2]), json!({"a":"b","c":null}), json!({"a":"b"})),
+            (json!({}), json!({"a":{"bb":{"ccc":null}}}), json!({"a":{"bb":{}}})),
+        ];
+        for (target, patch, expected) in cases {
+            let mut t = target.clone();
+            merge_patch(&mut t, &patch);
+            assert_eq!(t, expected, "target {target} patch {patch}");
+        }
+    }
+
+    #[test]
+    fn updates_from_two_windows_both_survive() {
+        // Each thread stands in for a window changing its own settings over and
+        // over. Every last change must be in the saved file.
+        let dir = temp_folder("prefs-concurrent");
+        let handles: Vec<_> = ["main", "prompter"]
+            .into_iter()
+            .map(|window| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    for i in 0..50 {
+                        update_prefs_in(&dir, &json!({ window: { "count": i } })).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+        let saved: Value = serde_json::from_slice(&fs::read(dir.join("prefs.json")).unwrap()).unwrap();
+        assert_eq!(saved, json!({ "main": { "count": 49 }, "prompter": { "count": 49 } }));
+        assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn update_keeps_the_previous_settings_as_a_backup() {
+        let dir = temp_folder("prefs-backup");
+        update_prefs_in(&dir, &json!({ "theme": "dark" })).unwrap();
+        assert!(!dir.join("prefs.json.bak").exists(), "nothing to back up before the first save");
+        let (saved, notice) = update_prefs_in(&dir, &json!({ "theme": "light", "sessions": { "x": { "current": 2 } } })).unwrap();
+        assert_eq!(saved, json!({ "theme": "light", "sessions": { "x": { "current": 2 } } }));
+        assert_eq!(notice, None);
+        let backup: Value = serde_json::from_slice(&fs::read(dir.join("prefs.json.bak")).unwrap()).unwrap();
+        assert_eq!(backup, json!({ "theme": "dark" }));
+        let (saved, _) = update_prefs_in(&dir, &json!({ "sessions": { "x": null } })).unwrap();
+        assert_eq!(saved, json!({ "theme": "light", "sessions": {} }));
+        assert!(update_prefs_in(&dir, &json!(["not", "an", "object"])).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn damaged_settings_are_restored_from_the_backup() {
+        let dir = temp_folder("prefs-restore");
+        fs::write(dir.join("prefs.json.bak"), br#"{ "theme": "light" }"#).unwrap();
+        fs::write(dir.join("prefs.json"), b"{ \"theme\": \"li").unwrap();
+        let (prefs, notice) = read_prefs(&dir, Unreadable::UseDefaults).unwrap();
+        assert_eq!(prefs, json!({ "theme": "light" }));
+        assert_eq!(notice, Some(PrefsNotice::Restored));
+        assert_eq!(fs::read(dir.join("prefs.damaged.json")).unwrap(), b"{ \"theme\": \"li");
+        // The repair is written back, so the next read is clean and silent.
+        assert_eq!(read_prefs(&dir, Unreadable::UseDefaults).unwrap(), (json!({ "theme": "light" }), None));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn damaged_settings_without_a_backup_reset_to_defaults() {
+        let dir = temp_folder("prefs-reset");
+        fs::write(dir.join("prefs.json"), [0xff, 0xfe, 0x00]).unwrap();
+        let (prefs, notice) = update_prefs_in(&dir, &json!({ "theme": "light" })).unwrap();
+        assert_eq!(prefs, json!({ "theme": "light" }));
+        assert_eq!(notice, Some(PrefsNotice::Reset));
+        assert_eq!(fs::read(dir.join("prefs.damaged.json")).unwrap(), [0xff, 0xfe, 0x00]);
+        // A settings file that is valid JSON but not an object is damaged too.
+        fs::write(dir.join("prefs.json"), b"[1, 2]").unwrap();
+        fs::remove_file(dir.join("prefs.json.bak")).unwrap();
+        assert_eq!(read_prefs(&dir, Unreadable::UseDefaults).unwrap(), (json!({}), Some(PrefsNotice::Reset)));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn missing_settings_are_not_an_error() {
+        let dir = temp_folder("prefs-missing");
+        assert_eq!(read_prefs(&dir, Unreadable::UseDefaults).unwrap(), (Value::Null, None));
+        assert!(!dir.join("prefs.json").exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 

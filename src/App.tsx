@@ -3,7 +3,7 @@ import type { Demo, Prefs } from './model';
 import { blankDemo, DEFAULT_PREFS, runSections, uid } from './model';
 import { store } from './lib/store';
 import { subscribe, send } from './lib/events';
-import { updatePrefs } from './lib/prefs';
+import { prefsNoticeText, updatePrefs } from './lib/prefs';
 import { closePrompter, openPrompter } from './lib/prompterWindow';
 import { NO_SAFETY, onSafety, prompterVisibility, registerSafetyShortcuts, safetyState, setClickThrough, type SafetyState } from './lib/safety';
 import { prettyAccel } from './lib/shortcuts';
@@ -55,13 +55,15 @@ function Shell() {
   }, []);
 
   useEffect(() => {
+    // Tell the user once if a damaged settings file had to be repaired.
+    const showPrefsNotice = () => { const n = store.takePrefsNotice(); if (n) dlg.toast(prefsNoticeText(n), 'error'); };
     (async () => {
-      try { setPrefs(await store.loadPrefs()); await refresh(); }
+      try { setPrefs(await store.loadPrefs()); showPrefsNotice(); await refresh(); }
       catch (e) { dlg.toast(`Could not load your library: ${errMsg(e)}`, 'error'); }
       finally { setLoaded(true); }
     })();
     return subscribe(async e => {
-      if (e.type === 'prefs-changed') setPrefs(await store.loadPrefs());
+      if (e.type === 'prefs-changed') { setPrefs(await store.loadPrefs()); showPrefsNotice(); }
       if (e.type === 'prompter-state') {
         setPrompterInfo({ demoId: e.demoId, meeting: e.meeting });
         safetyState().then(s => setSafety(o => ({ ...s, panicError: o.panicError, clickError: o.clickError }))).catch(() => {});
