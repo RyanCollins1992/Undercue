@@ -10,8 +10,8 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
     <div className="home">
       <section className="hero">
         <div>
-          <h1>Your demonstrations</h1>
-          <p className="muted">Import a demonstration plan, review the script, then present from a floating teleprompter.</p>
+          <h1>Your scripts</h1>
+          <p className="muted">Start a blank script or import a PDF, check the wording, then present from a floating teleprompter.</p>
         </div>
         <div className="hero-actions">
           <button className="btn ghost" onClick={actions.createBlank}><Icon name="plus" />New blank</button>
@@ -20,8 +20,8 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
       </section>
 
       <ol className="steps" aria-label="How Undercue works">
-        {[['upload', 'Import a PDF', 'Drop a demo plan anywhere in this window'], ['file', 'Choose a demonstration', 'Everything is saved on this computer'],
-          ['edit', 'Review the script', 'Edit wording, reorder and split sections'], ['video', 'Click Meeting mode', 'Then join Teams, Zoom or Meet and present']].map(([icon, t, d], i) => (
+        {[['upload', 'Add a script', 'Start blank, or drop a PDF anywhere in this window'], ['file', 'Choose a script', 'Everything is saved on this computer'],
+          ['edit', 'Review the script', 'Edit wording, reorder and split sections'], ['video', 'Start presenting', 'Use Meeting mode on a video call, or the teleprompter anywhere else']].map(([icon, t, d], i) => (
           <li key={t}><span className="step-num">{i + 1}</span><Icon name={icon as 'file'} /><div><strong>{t}</strong><span>{d}</span></div></li>
         ))}
       </ol>
@@ -29,7 +29,7 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
       {demos.length === 0 ? (
         <button className="empty-drop" onClick={importClick}>
           <Icon name="upload" size={26} />
-          <strong>Import your first demonstration plan</strong>
+          <strong>Import your first script</strong>
           <span>Click to choose a PDF, or drag one into this window</span>
         </button>
       ) : (

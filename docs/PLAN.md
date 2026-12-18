@@ -182,6 +182,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
 - **Files:** `src/screens/Home.tsx`, `src/screens/EditorScreen.tsx` (section labels and hints), `docs/USER_GUIDE.md`, and any test that checks those strings.
 - **Not changed:** the data format (`demo.json`) and internal names, so existing scripts still load.
 - **Tests:** `npm test`; e2e selectors still match; manual look at the home and editor screens.
+- **Left for later:** the AI assistant's instructions (`src/lib/ai/prompt.ts`) still describe a "live software demonstration". Changing them changes what the model writes, so it needs its own change with the AI golden tests re-run against a real local model.
 
 ### Stage 2 — One copy of Undercue at a time (S) · `fix/single-instance`
 - **Goal:** a second launch focuses the existing window and doesn't compete for hotkeys or files.

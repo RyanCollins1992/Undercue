@@ -403,7 +403,7 @@ export function Prompter() {
   // Panic hide: nothing of the script is rendered while hidden.
   if (blank) return <div className="prompter p-blanked" aria-hidden="true" />;
   if (error) return <Shell style={style}><div className="p-error"><Icon name="alert" /> {error}<button className="p-btn" onClick={closeWindow}>Close</button></div></Shell>;
-  if (!demo || !section) return <Shell style={style}><div className="p-error">{demo ? 'This demonstration has no run-through sections.' : 'Loading…'}</div></Shell>;
+  if (!demo || !section) return <Shell style={style}><div className="p-error">{demo ? 'This script has no run-through sections.' : 'Loading…'}</div></Shell>;
 
   const refSection = refIdx !== null ? refs[refIdx] : null;
   const shown = refSection ?? section;
@@ -649,7 +649,7 @@ export function Prompter() {
           {confirmRestart ? (
             <div className="p-confirm"><span>Restart from section 1 and reset the timer?</span><button className="p-btn" onClick={() => setConfirmRestart(false)}>Cancel</button><button className="p-btn primary" onClick={restart}>Restart</button></div>
           ) : (
-            <button className="p-row" onClick={() => setConfirmRestart(true)}><Icon name="restart" size={14} /><span className="p-row-title">Restart demonstration…</span></button>
+            <button className="p-row" onClick={() => setConfirmRestart(true)}><Icon name="restart" size={14} /><span className="p-row-title">Restart from the beginning…</span></button>
           )}
         </Panel>
       )}
@@ -784,7 +784,7 @@ const CAPTURE: Record<CaptureStatus, { cls: string; short: string; text: string 
   excluded: { cls: 'ok', short: 'Protected', text: 'Windows accepted the request to exclude this window from screen capture, and reports it active. This is what Windows says, not a check of your meeting: confirm once from a second device that the shared screen does not show Undercue.' },
   masked: { cls: 'warn', short: 'Masked', text: 'This version of Windows can only blank the window in screen captures. Others may see an empty box where the teleprompter is. Share a single app window instead of your whole screen.' },
   limited: { cls: 'warn', short: 'Limited', text: 'macOS was asked to keep this window out of captures, but on macOS 15 and later many meeting apps still capture it. Share a single app window instead of your whole screen.' },
-  failed: { cls: 'bad', short: 'Visible', text: 'Windows refused to exclude this window from capture. It WILL be visible if you share your whole screen. Share only the app window you are demonstrating.' },
+  failed: { cls: 'bad', short: 'Visible', text: 'Windows refused to exclude this window from capture. It WILL be visible if you share your whole screen. Share only the app window you want people to see.' },
   off: { cls: 'bad', short: 'Visible', text: 'Capture protection is turned off. The teleprompter will be visible if you share your whole screen.' },
   unsupported: { cls: 'muted', short: 'Preview', text: 'Capture protection is only available in the Windows desktop app.' },
   pending: { cls: 'muted', short: '…', text: 'Checking capture protection…' },

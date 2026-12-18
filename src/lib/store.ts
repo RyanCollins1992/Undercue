@@ -26,7 +26,7 @@ const tauriStore: Store = {
   },
   async loadDemo(id) {
     const d = validateDemo(await invoke('load_demo', { id }));
-    if (!d) throw new Error('This demonstration file is damaged.');
+    if (!d) throw new Error('This script file is damaged.');
     return d;
   },
   saveDemo: (d) => invoke('save_demo', { id: d.id, demo: d }),
@@ -52,13 +52,13 @@ const browserStore: Store = {
   },
   async loadDemo(id) {
     const d = validateDemo(JSON.parse(localStorage.getItem(LS + 'demo-' + id) || 'null'));
-    if (!d) throw new Error('Demonstration not found');
+    if (!d) throw new Error('Script not found');
     return d;
   },
   async saveDemo(d) { localStorage.setItem(LS + 'demo-' + d.id, JSON.stringify(d)); },
   async deleteDemo(id) { localStorage.removeItem(LS + 'demo-' + id); pdfs.delete(id); },
   async savePdf(id, bytes) { pdfs.set(id, bytes); },
-  async readPdf(id) { const b = pdfs.get(id); if (!b) throw new Error('No source PDF stored for this demonstration'); return b; },
+  async readPdf(id) { const b = pdfs.get(id); if (!b) throw new Error('No source PDF stored for this script'); return b; },
   async copyPdf(a, b) { const p = pdfs.get(a); if (p) pdfs.set(b, p); },
   async loadPrefs() { return mergePrefs(JSON.parse(localStorage.getItem(LS + 'prefs') || 'null')); },
   async savePrefs(p) { localStorage.setItem(LS + 'prefs', JSON.stringify(p)); },

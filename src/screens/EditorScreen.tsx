@@ -14,7 +14,7 @@ import { AiPanel } from '../components/AiPanel';
 type Field = 'script' | 'actions' | 'points' | 'reminders' | 'transition';
 const FIELDS: { key: Field; label: string; hint: string; tone: string }[] = [
   { key: 'script', label: 'Speaking script', hint: 'The words you will say. Use the ▸ Cue button for on-screen steps inside the script.', tone: 'script' },
-  { key: 'actions', label: 'Demonstration actions', hint: 'What to click, open or show.', tone: 'action' },
+  { key: 'actions', label: 'Actions', hint: 'What to do, click, open or show.', tone: 'action' },
   { key: 'points', label: 'Key talking points', hint: 'Information you must get across.', tone: 'point' },
   { key: 'reminders', label: 'Important reminders', hint: 'Things you must not forget to mention or do.', tone: 'remind' },
   { key: 'transition', label: 'Transition', hint: 'How you move into the next section. If empty, the teleprompter shows “Up next”.', tone: 'transition' },
@@ -35,7 +35,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   const saveTimer = useRef<number | undefined>(undefined);
   const latest = useRef<Demo | null>(null);
 
-  // Load once per demonstration. (Callbacks go through refs so that a parent
+  // Load once per script. (Callbacks go through refs so that a parent
   // re-render can never reload the file and throw away the current selection or edits.)
   const onBackRef = useRef(onBack); onBackRef.current = onBack;
   const dlgRef = useRef(dlg); dlgRef.current = dlg;
@@ -91,8 +91,8 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
 
   const deleteSection = async () => {
     if (!section) return;
-    if (demo.sections.length === 1) { dlg.toast('A demonstration needs at least one section.', 'error'); return; }
-    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its script and notes will be removed from this demonstration. The original PDF is not changed.</p>, confirmLabel: 'Delete section', danger: true });
+    if (demo.sections.length === 1) { dlg.toast('A script needs at least one section.', 'error'); return; }
+    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its words and notes will be removed from this script. The original PDF is not changed.</p>, confirmLabel: 'Delete section', danger: true });
     if (!ok) return;
     const nextSel = demo.sections[idx + 1]?.id ?? demo.sections[idx - 1]?.id ?? null;
     update(d => ({ ...d, sections: d.sections.filter(s => s.id !== section.id) }), true);
@@ -174,9 +174,9 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
     <div className="editor">
       <div className="editor-head">
         <button className="icon-btn" onClick={async () => { await flush(); onBack(); }} aria-label="Back to library"><Icon name="back" /></button>
-        <input className="title-input" value={demo.name} aria-label="Demonstration name" maxLength={200}
+        <input className="title-input" value={demo.name} aria-label="Script name" maxLength={200}
           onChange={e => update(d => ({ ...d, name: e.target.value }))}
-          onBlur={() => { if (!demo.name.trim()) update(d => ({ ...d, name: 'Untitled demonstration' })); }} />
+          onBlur={() => { if (!demo.name.trim()) update(d => ({ ...d, name: 'Untitled script' })); }} />
         <span className={`save-state ${saving}`}>{saving === 'saving' ? 'Saving…' : saving === 'error' ? 'Not saved' : 'Saved'}</span>
         <div className="topbar-spacer" />
         <SourceMenu demo={demo} onReplace={replacePdf} onReprocess={() => reprocess()} />
@@ -288,7 +288,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
                     onChange={html => patchSection(section.id, { [f.key]: html } as Partial<Section>)} placeholder={f.key === 'script' ? 'Write what you will say…' : 'Add notes…'} />
                 </div>
               ))}
-              {warnCount > 0 && <p className="muted small center-text">{warnCount} item{warnCount === 1 ? '' : 's'} across this demonstration still marked for review.</p>}
+              {warnCount > 0 && <p className="muted small center-text">{warnCount} item{warnCount === 1 ? '' : 's'} in this script still marked for review.</p>}
             </div>
           ) : <div className="center muted">No section selected</div>}
         </div>

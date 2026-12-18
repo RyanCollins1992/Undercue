@@ -329,7 +329,7 @@ export function buildDemo(st: Structured, opts: { fileName: string; sizeBytes: n
   return {
     schemaVersion: SCHEMA_VERSION,
     id: uid(),
-    name: name || 'Untitled demonstration',
+    name: name || 'Untitled script',
     createdAt: now,
     updatedAt: now,
     source: { fileName: opts.fileName, sizeBytes: opts.sizeBytes, pageCount: opts.pageCount, importedAt: now, ocrUsed: opts.ocrUsed },

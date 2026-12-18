@@ -44,9 +44,9 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
             Uses the Windows setting that excludes a window from screen capture (Windows 10 version 2004 or later).
             The teleprompter shows whether Windows accepted the request and re-checks it every few seconds. That tells
             you what Windows accepted, not what your meeting's viewers receive. Protection depends on the sharing app using
-            standard Windows capture. <strong>It is not guaranteed.</strong> Test it before a live demo by sharing
+            standard Windows capture. <strong>It is not guaranteed.</strong> Test it before you present by sharing
             your screen to a test meeting and checking what attendees see. The safest setup is to share only the
-            application window you are demonstrating, not your whole screen. On macOS 15 and later many apps still
+            application window you want people to see, not your whole screen. On macOS 15 and later many apps still
             capture the window, so Undercue shows protection there as "Limited".
           </p>
         </section>

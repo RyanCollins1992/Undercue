@@ -122,7 +122,7 @@ function Shell() {
       return new Promise(resolve => { pickResolver.current = resolve; fileInput.current?.click(); });
     },
     async createBlank() {
-      const name = await dlg.prompt({ title: 'New demonstration', label: 'Name', initial: 'Untitled demonstration', confirmLabel: 'Create' });
+      const name = await dlg.prompt({ title: 'New script', label: 'Name', initial: 'Untitled script', confirmLabel: 'Create' });
       if (!name) return;
       const d = blankDemo(name);
       await store.saveDemo(d);
@@ -131,7 +131,7 @@ function Shell() {
     },
     open(id) { setRoute({ name: 'editor', id }); },
     async rename(d) {
-      const name = await dlg.prompt({ title: 'Rename demonstration', initial: d.name, confirmLabel: 'Rename' });
+      const name = await dlg.prompt({ title: 'Rename script', initial: d.name, confirmLabel: 'Rename' });
       if (!name || name === d.name) return;
       const updated = { ...(await store.loadDemo(d.id)), name, updatedAt: new Date().toISOString() };
       await store.saveDemo(updated);

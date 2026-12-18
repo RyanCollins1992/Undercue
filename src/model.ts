@@ -247,7 +247,7 @@ export function validateDemo(raw: unknown): Demo | null {
   return {
     schemaVersion: SCHEMA_VERSION,
     id: r.id,
-    name: str(r.name, 'Untitled demonstration').slice(0, 200) || 'Untitled demonstration',
+    name: str(r.name, 'Untitled script').slice(0, 200) || 'Untitled script',
     createdAt: str(r.createdAt, new Date(0).toISOString()),
     updatedAt: str(r.updatedAt, new Date(0).toISOString()),
     source: src && typeof src === 'object' ? {
