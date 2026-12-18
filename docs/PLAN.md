@@ -223,6 +223,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - The Space shortcut only applies while the prompter has focus. Keep it, but make sure the window isn't focused by accident.
 - **Tests:** an e2e check that `document.hasFocus()` is false in the prompter after a native show.
 - **Manual check:** checklist #28. With Teams focused, Ctrl+Alt+H twice; then hold Space to unmute; Teams unmutes and Undercue doesn't pause.
+- **Result of verifying first:** on this PC, panic show did not take the focus from another program (Windows' focus-theft protection blocked it). The window library (tao 0.38) re-shows the window with `SW_SHOW` after any style change, which activates it whenever Windows allows, so the risk is real on other set-ups. Showing the window directly with `SW_SHOWNOACTIVATE` would desynchronise the library's visibility state and could make panic hide fail, so instead `safety.rs` hands the focus back to the other program's window if the teleprompter took it. `focus: true` was kept: it only affects window creation, and turning it off would stop Space and the arrow keys working right after opening the teleprompter from the main window.
 
 ### Stage 7 — Tray icon as a safety fallback (S–M) · `feat/tray-fallback`
 - **Goal:** if a hotkey is taken and the main window is hidden behind the meeting, the presenter can still hide the script or get the mouse back.
