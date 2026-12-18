@@ -92,7 +92,9 @@ These work even while Teams or your browser has focus. Change them in **Settings
 | Voice following on / off | Ctrl + Alt + V |
 | Pause / resume (auto-scroll or voice following) | Ctrl + Alt + P (or Space when the teleprompter has focus) |
 
-Panic hide/show and click-through are registered by Undercue's native code as soon as the main window opens, and stay active while Undercue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
+Panic hide/show and click-through are registered by Undercue's native code as soon as the main window opens, and stay active while Undercue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons, and so does the Undercue icon in the system tray (click it for **Hide or show the teleprompter**, **Turn off click-through**, **Open Undercue** and **Quit Undercue**).
+
+The tray icon starts in the hidden icons (the **^** arrow next to the clock), because that is where Windows 11 puts new icons. To keep it in view, drag it out next to the clock, or turn Undercue on in **Settings → Personalization → Taskbar → Other system tray icons**. From the keyboard: press **Win + B**, then **Enter** to open the hidden icons, use the arrow keys to reach Undercue if it isn't already selected, and press **Enter** for its menu. Choose an item with the arrow keys and Enter.
 
 For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md)).
 

@@ -53,6 +53,9 @@ Prompts and keywords are taken from your own script by fixed rules. Every word s
   - While the teleprompter is open, the main Undercue window shows a control bar with **Hide/Show**, **Turn off click-through** and **End**.
   - If another app already uses the hotkey, the bar says so, and the buttons do the same job.
   - The eye button in the teleprompter's own top bar also hides it.
+  - The **Undercue icon in the system tray** works even when the main window is buried behind the meeting. Click it (left or right) for **Hide or show the teleprompter**, **Turn off click-through**, **Open Undercue** and **Quit Undercue**.
+
+The tray icon starts in the hidden icons (the **^** arrow next to the clock), because that is where Windows 11 puts new icons. To keep it in view, drag it out next to the clock, or turn Undercue on in **Settings → Personalization → Taskbar → Other system tray icons**. From the keyboard: press **Win + B**, then **Enter** to open the hidden icons, use the arrow keys to reach Undercue if it isn't already selected, and press **Enter** for its menu. Choose an item with the arrow keys and Enter. If Teams or Zoom is full-screen and hides the taskbar, use the keyboard route or leave full-screen first.
 
 ## Click-through
 
@@ -60,7 +63,7 @@ Click-through lets mouse clicks pass through the teleprompter to the window behi
 
 - It is off by default and is never remembered between sessions.
 - It can only be switched on while its own hotkey (**Ctrl + Alt + T**) is registered, so you can always turn it off from the keyboard. If the hotkey is unavailable, the option is disabled and says why.
-- While it is on, the teleprompter shows a dashed outline and a "Click-through on" badge. The main window's bar also has a **Turn off click-through** button.
+- While it is on, the teleprompter shows a dashed outline and a "Click-through on" badge. The main window's bar and the tray icon's menu also have a **Turn off click-through** button.
 - Showing the window with the panic hotkey always switches it off.
 
 ## Screen-capture protection: what Undercue can and cannot tell you

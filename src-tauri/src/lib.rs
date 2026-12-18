@@ -16,7 +16,8 @@
 //!   * provides the presenter's safety controls (safety.rs): the panic
 //!     hide/show hotkey and click-through, registered natively so they work
 //!     even when the teleprompter page is busy or unfocused,
-//!   * applies and re-checks screen-capture protection (capture.rs).
+//!   * applies and re-checks screen-capture protection (capture.rs),
+//!   * shows a tray icon as a fallback for the safety controls (tray.rs).
 //!
 //! The only network code is the optional AI assistant's connection to a model
 //! on this computer (ai.rs: loopback addresses only, HTTP client built without TLS).
@@ -25,6 +26,8 @@ mod ai;
 mod capture;
 mod safety;
 mod storage;
+#[cfg(desktop)]
+mod tray;
 
 use tauri::Manager;
 
@@ -44,6 +47,11 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(capture::CaptureWanted::default())
         .manage(safety::Safety::default())
+        .setup(|app| {
+            #[cfg(desktop)]
+            tray::create(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             storage::list_demos,
             storage::load_demo,
@@ -99,7 +107,7 @@ pub fn run() {
 /// Show, restore and focus the main window. Errors are ignored: if the window
 /// can't be brought forward, the running copy simply stays where it is.
 #[cfg(desktop)]
-fn focus_main(app: &tauri::AppHandle) {
+pub(crate) fn focus_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();

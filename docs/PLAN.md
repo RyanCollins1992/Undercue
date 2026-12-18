@@ -233,6 +233,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `docs/MEETING_MODE.md`, `docs/USER_GUIDE.md`, `docs/SECURITY.md` (the tray is visible and goes away on Quit).
 - **Tests:** Rust unit test that the menu ids map to the right actions.
 - **Manual check:** checklist #27.
+- **Result:** the tray lives in a new `src-tauri/src/tray.rs`, with an extra **Open Undercue** item. `tray-icon` was already in the lock file, so no new crates. On this PC Windows registered the icon (tooltip "Undercue") but put it in the hidden icons, so the docs say how to pin it and how to reach it with Win + B. In the test session every menu item worked with the mouse and from the keyboard (see TESTING.md); Teams full-screen is still to be checked.
 
 ### Stage 8 — Sleep, wake and display changes (S, then M only if needed) · `fix/resume-and-display-changes`
 - **Goal:** after sleep, monitor unplug or a scale change, the prompter is still on top, protected, reachable and on screen.
@@ -477,14 +478,14 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 | 24 | Switch Full / Prompts / Keys while voice following: place kept | | n/a |
 | 25 | Resize and move during a meeting: readable, layout remembered | | n/a |
 | **26** | **Start Undercue twice**: today, note what happens (expect a hotkey warning in the second copy); after Stage 2, the first window is focused and one process remains | | n/a |
-| **27** | **Tray** (after Stage 7): Hide/Show, Turn off click-through, Quit all work with Teams full-screen | | n/a |
-| **28** | **Focus**: with Teams focused, Ctrl+Alt+H twice; Teams keeps focus; holding Space unmutes in Teams and does not pause Undercue | | n/a |
+| **27** | **Tray** (after Stage 7): Hide/Show, Turn off click-through, Quit all work with Teams full-screen | Pass without Teams (mouse and keyboard); Teams full-screen not tested | n/a |
+| **28** | **Focus**: with Teams focused, Ctrl+Alt+H twice; Teams keeps focus; holding Space unmutes in Teams and does not pause Undercue | Pass with a stand-in window (3 rounds, typing and Space reached it); real Teams not tested | n/a |
 | **29** | **Transparency**: toggle click-through 20 times, minimise/restore; the window never turns black or shows wallpaper | | |
 | **30** | **Install**: per-user NSIS install without admin; note SmartScreen / Smart App Control behaviour; uninstall leaves nothing except what the uninstaller offers to delete | | n/a |
 | **31** | **Offline**: Wi-Fi off; import a PDF (and a scanned one), present, voice follow; `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` shows nothing (AI off) | | n/a |
 | **32** | **Remote Desktop** into this PC and share: expect Undercue **visible** (DWM off), so the docs warning is correct | | |
 | **33** | **Voice model load**: the microphone button starts listening (checks R13: the model `HEAD` request works under Tauri on Windows) | | n/a |
-| **34** | **Large PDF import** (100+ MB) with Meeting Mode open: prompter stays responsive; panic hotkey instant (R3) | | n/a |
+| **34** | **Large PDF import** (100+ MB) with Meeting Mode open: prompter stays responsive; panic hotkey instant (R3) | Pass: 190–250 ms during the import, same as idle | n/a |
 | **35** | **Settings and prompter together**: change theme while moving the prompter; restart; both changes kept (R4) | | n/a |
 
 ---

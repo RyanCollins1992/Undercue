@@ -223,6 +223,16 @@ pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String
     st
 }
 
+/// Tray menu: hide the teleprompter if it is showing, show it if it is hidden.
+pub fn toggle_teleprompter(app: &AppHandle) {
+    let _ = visibility(app, "toggle");
+}
+
+/// Tray menu: give the mouse back to the windows underneath.
+pub fn click_through_off(app: &AppHandle) {
+    let _ = set_click_through_inner(app, false);
+}
+
 #[tauri::command]
 pub fn prompter_visibility(app: AppHandle, action: String) -> Result<bool, String> {
     visibility(&app, &action)
