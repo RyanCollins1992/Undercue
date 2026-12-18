@@ -1,5 +1,6 @@
-// Read-modify-write helper so the main window and the teleprompter never
-// overwrite each other's preference changes.
+// Read-modify-write helper. Updates made in the same window are applied one at
+// a time. Updates from different windows can still interleave and lose a change,
+// because each window has its own queue (fix planned: docs/PLAN.md, Stage 4).
 import type { Prefs } from '../model';
 import { store } from './store';
 import { send } from './events';

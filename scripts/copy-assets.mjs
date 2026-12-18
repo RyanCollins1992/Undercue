@@ -4,14 +4,17 @@
 // Voice following also needs an English speech model. It is downloaded here,
 // at BUILD time only, from the official Vosk site, then checked against the
 // SHA-256 recorded in scripts/vosk-model.sha256. To build without internet,
-// set CUE_VOSK_MODEL_FILE to a local copy of the model .zip or .tar.gz. If no
-// model is available the build continues and voice following is disabled.
+// set CUE_VOSK_MODEL_FILE to a local copy of the model .zip (checked against the
+// same pin) or a .tar.gz (set CUE_VOSK_MODEL_SHA256 to its checksum). If no
+// model is available the build continues and voice following is disabled,
+// unless CUE_REQUIRE_VOICE=1 (release builds), which stops the build instead.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkArchive, readPin, stampText, stampValid, tarCommand } from './model-pin.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nm = (...p) => path.join(root, 'node_modules', ...p);
@@ -43,16 +46,32 @@ copy(nm('@tesseract.js-data', 'eng', '4.0.0_best_int', 'eng.traineddata.gz'), ou
 }
 
 // ---- Vosk English model (build time only) ----
+// Checksum rules live in scripts/model-pin.mjs (unit tested). In short: every
+// archive, downloaded or local, must match the expected SHA-256, and a model
+// left over from an earlier build is reused only if its stamp still matches.
 const MODEL_NAME = 'vosk-model-small-en-us-0.15';
 const MODEL_URL = `https://alphacephei.com/vosk/models/${MODEL_NAME}.zip`;
 const pinFile = path.join(root, 'scripts', 'vosk-model.sha256');
 const target = out('vosk', 'model.tar.gz');
+const stampFile = `${target}.sha256`;
+const requireVoice = process.env.CUE_REQUIRE_VOICE === '1';
+const override = (process.env.CUE_VOSK_MODEL_SHA256 ?? '').trim().toLowerCase();
+const pinned = fs.existsSync(pinFile) ? readPin(fs.readFileSync(pinFile, 'utf8')) : '';
+const TAR = tarCommand(process.platform, process.env);
 
 async function prepareModel() {
-  if (fs.existsSync(target)) return 'already present';
+  const expectedSource = override || pinned;
+  if (fs.existsSync(target)) {
+    const stamp = fs.existsSync(stampFile) ? fs.readFileSync(stampFile, 'utf8') : '';
+    if (stampValid(stamp, { expectedSource, bundledHash: sha256(target) })) return 'already present (checksum verified)';
+    console.log('Speech model: the bundled copy cannot be verified against the expected checksum, so it is prepared again.');
+    fs.rmSync(target, { force: true });
+    fs.rmSync(stampFile, { force: true });
+  }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cue-vosk-'));
   try {
-    let archive = process.env.CUE_VOSK_MODEL_FILE;
+    const local = process.env.CUE_VOSK_MODEL_FILE;
+    let archive = local;
     if (!archive) {
       archive = path.join(tmp, `${MODEL_NAME}.zip`);
       console.log(`Downloading speech model (build time only): ${MODEL_URL}`);
@@ -61,25 +80,29 @@ async function prepareModel() {
       fs.writeFileSync(archive, Buffer.from(await res.arrayBuffer()));
     }
     const hash = sha256(archive);
-    const pinned = fs.existsSync(pinFile) ? fs.readFileSync(pinFile, 'utf8').trim().split(/\s+/)[0] : '';
-    if (!process.env.CUE_VOSK_MODEL_FILE) {
-      if (pinned && pinned !== hash) throw new Error(`Speech model checksum mismatch!\n  expected ${pinned}\n  got      ${hash}\nRefusing to bundle it.`);
-      if (!pinned) {
-        fs.writeFileSync(pinFile, `${hash}  ${MODEL_NAME}.zip\n`);
-        console.warn(`Recorded the model checksum in scripts/vosk-model.sha256 (first download):\n  ${hash}\nCommit this file so later builds are verified against it.`);
-      }
+    const verdict = checkArchive({ hash, pinned, override, downloaded: !local, requireVoice });
+    if (!verdict.ok) throw new Error(verdict.error);
+    if (verdict.record) {
+      fs.writeFileSync(pinFile, `${hash}  ${MODEL_NAME}.zip\n`);
+      console.warn(`Recorded the model checksum in scripts/vosk-model.sha256 (first download, not yet independently verified):\n  ${hash}\nCheck it against an independent source, then commit this file.`);
     }
-    if (archive.endsWith('.tar.gz') || archive.endsWith('.tgz')) { fs.copyFileSync(archive, target); return `copied ${path.basename(archive)}`; }
-    // Repack the .zip as .tar.gz with one top-level folder (the format the Vosk worker reads).
-    const x = path.join(tmp, 'x');
-    fs.mkdirSync(x);
-    if (process.platform === 'win32') execFileSync('tar', ['-xf', archive, '-C', x]); // Windows' bsdtar reads zip
-    else execFileSync('unzip', ['-q', archive, '-d', x]);
-    let entries = fs.readdirSync(x);
-    let folder = entries.length === 1 && fs.statSync(path.join(x, entries[0])).isDirectory() ? entries[0] : null;
-    if (!folder) { folder = 'model'; fs.mkdirSync(path.join(tmp, 'wrap', folder), { recursive: true }); for (const e of entries) fs.renameSync(path.join(x, e), path.join(tmp, 'wrap', folder, e)); }
-    const base = folder === 'model' && !entries.includes('model') ? path.join(tmp, 'wrap') : x;
-    execFileSync('tar', ['-czf', target, '-C', base, folder]);
+    if (verdict.unverified) console.warn(`Speech model ${path.basename(archive)} has no expected checksum to compare with (set CUE_VOSK_MODEL_SHA256 or commit scripts/vosk-model.sha256).`);
+
+    if (archive.endsWith('.tar.gz') || archive.endsWith('.tgz')) {
+      fs.copyFileSync(archive, target);
+    } else {
+      // Repack the .zip as .tar.gz with one top-level folder (the format the Vosk worker reads).
+      const x = path.join(tmp, 'x');
+      fs.mkdirSync(x);
+      if (process.platform === 'win32') execFileSync(TAR, ['-xf', archive, '-C', x]); // Windows' bsdtar reads zip
+      else execFileSync('unzip', ['-q', archive, '-d', x]);
+      const entries = fs.readdirSync(x);
+      let folder = entries.length === 1 && fs.statSync(path.join(x, entries[0])).isDirectory() ? entries[0] : null;
+      if (!folder) { folder = 'model'; fs.mkdirSync(path.join(tmp, 'wrap', folder), { recursive: true }); for (const e of entries) fs.renameSync(path.join(x, e), path.join(tmp, 'wrap', folder, e)); }
+      const base = folder === 'model' && !entries.includes('model') ? path.join(tmp, 'wrap') : x;
+      execFileSync(TAR, ['-czf', target, '-C', base, folder]);
+    }
+    fs.writeFileSync(stampFile, stampText(hash, sha256(target)));
     return `prepared from ${path.basename(archive)} (sha256 ${hash.slice(0, 12)}…)`;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -89,7 +112,8 @@ async function prepareModel() {
 try {
   console.log(`Speech model: ${await prepareModel()}`);
 } catch (e) {
-  if (/mismatch/.test(String(e))) { console.error(String(e)); process.exit(1); }
+  if (/mismatch|refusing/i.test(String(e))) { console.error(String(e)); process.exit(1); }
+  if (requireVoice) { console.error(`Speech model not available (${e.message}) and CUE_REQUIRE_VOICE=1, so the build stops.`); process.exit(1); }
   console.warn(`Speech model not available (${e.message}). The app will build, but voice following will be disabled.`);
 }
 console.log('Offline assets copied to public/vendor');

@@ -29,7 +29,7 @@ Cue does not record meetings, capture audio or video, read Teams messages, acces
 ## Test procedure (5 minutes, do it before the real demo)
 
 1. Start a Teams meeting with only yourself, or with a colleague on another device.
-2. Open Cue → **Start teleprompter**. Check that the badge says **Private**.
+2. Open Cue → **Start teleprompter**. Check that the badge says **Protected**.
 3. In Teams, choose **Share → Screen** (entire screen).
 4. Look at what attendees see: join from your phone, ask your colleague, or check the Teams self-preview.
    - Expected: the teleprompter is not visible at all, and the content behind it shows instead.

@@ -22,6 +22,7 @@ Cue turns a demonstration-plan PDF into a presenter script and shows it in a sma
 | Review security, data and permissions (for IT) | [docs/SECURITY.md](docs/SECURITY.md) |
 | See every dependency | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | See what was tested | [docs/TESTING.md](docs/TESTING.md) |
+| See what is planned next | [docs/PLAN.md](docs/PLAN.md) |
 
 ## How it works
 

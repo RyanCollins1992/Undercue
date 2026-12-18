@@ -6,3 +6,5 @@ src-tauri/gen/
 *.log
 .DS_Store
 eval-results/
+*.tsbuildinfo
+__pycache__/

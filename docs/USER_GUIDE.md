@@ -92,7 +92,7 @@ These work even while Teams or your browser has focus. Change them in **Settings
 | Voice following on / off | Ctrl + Alt + V |
 | Pause / resume (auto-scroll or voice following) | Ctrl + Alt + P (or Space when the teleprompter has focus) |
 
-Panic hide/show and click-through are registered by Cue's native code whenever Cue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
+Panic hide/show and click-through are registered by Cue's native code as soon as the main window opens, and stay active while Cue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
 
 For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md)).
 
