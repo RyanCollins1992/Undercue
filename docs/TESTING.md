@@ -1,0 +1,58 @@
+# Testing
+
+## Automated tests
+
+| Suite | Command | What it covers |
+|---|---|---|
+| PDF conversion (unit) | `npm test` | Four sample PDFs in `tests/fixtures` (regenerate with `python scripts/make-fixtures.py`): <br>• **3 sections**, prose style: intro/main/conclusion detection; script vs actions vs reminders vs transition; "Explain that…" rewording; TBC flag <br>• **7 sections**, same-size bold headings: adapts to 7; "Say:" labels; image flagged once; "Figure 1" reference kept <br>• **no headings**: falls back to one section per page and says so; repeated body lines are not mistaken for page headers <br>• **scanned** (image only): reports the unreadable page instead of inventing content <br>• heading parsing (durations, optional, trailing instructions), section-type rules <br>• **repeat imports** give identical structure |
+| Data validation | `npm test` | Damaged or unsafe demonstration files are rejected or repaired; preferences merge with defaults |
+| Real demo plan | `CUE_SAMPLE_PDF=path/to/demo-plan.pdf npm test` | Imports a real plan end-to-end (the PDF is not included in the repository) |
+| Voice following (unit) | `npm test` | Straight reading to the end of a section; misheard words; ad-libbing does not move the position; a few common words do not cause jumps; a skipped sentence is followed; going back to re-read needs clear evidence; tokenizer handles compound words and numbers |
+| Pause when silent (unit) | `npm test` | Speech is detected above background noise; short gaps between words don't pause; a click or cough doesn't start scrolling; a constant fan or air-con is learned as background |
+| AI assistant (unit, fake model) | `npm test` | Source extraction; prompt template and escaping; validator (code fences, prose, broken JSON, wrong shape); fact check (invented numbers and names, dropped facts, fake citations); retry, then safe default; cut-off replies; connection errors; injection guardrail including a benign control |
+| AI evaluation (real local model) | `CUE_EVAL_URL=… npm run eval:ai` | Golden set with attack cases and a benign control; saves results for comparison |
+| AI end-to-end (real app + fake local server) | `tests/e2e/e2e_ai.py` | Request goes only to 127.0.0.1 with a JSON schema and a low temperature; invented claim flagged red and cleared by editing; applied only on approval; Undo; Discard; log has no text |
+| Meeting Mode (unit) | `npm test` | Smart prompts and keywords use only script words, in order (filler removed, long sentences cut at a pause, names and numbers kept); webcam placement on high-DPI, negative-coordinate and small monitors |
+| Voice-following benchmark | `npx vitest run tests/voice-bench.test.ts --silent=false` | Simulated presenters: clean read, 15% misheard + 8% dropped words, skipped sentence, aside then resume (reports Off script), interruption containing script words, repeated phrases, re-reading, jumping ahead; prints a table (final position, lag, words ahead of the speaker, backward jumps) |
+| Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Demonstration ids cannot escape the data folder; the AI gateway accepts loopback http addresses only |
+| End-to-end (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
+
+## Results from the Meeting Mode session
+
+- Unit tests: **71 passed** (1 skipped without `CUE_SAMPLE_PDF`).
+- Voice-following benchmark: in all 8 scenarios the position was never ahead of the speaker (0 words), and it ended at most 1 word behind. Before a fix found by this benchmark, an interruption containing script words ("the claim… the policy") pushed it 7 words ahead.
+- End-to-end on the real Tauri app (Linux, WebKitGTK, Xvfb): **30/30 passed**. The 13 new checks: control bar in the main window; Meeting Mode opens in the same window; meeting header; smart prompts with the full script hidden for voice following; prompts and keywords contain only script words; script view saved; layout panel (webcam presets, microphone); panic hide blanks the script; main bar shows hidden; Show restores; End closes the window and the bar; reopening registers the hotkeys again without an "in use" warning.
+- Voice following in Meeting Mode, Keywords view: Chromium, real Vosk model, app CSP, network blocked, fake microphone playing synthetic speech. The highlighted line moved through all four paragraphs in order, the pace showed 151 wpm for 150 wpm speech, and there were no console errors.
+- `cargo build` (Linux): no warnings. **The Windows and macOS capture code could not be compiled here** (no Windows/macOS target available). Build on Windows first; the GitHub Actions workflow does this.
+
+## Results from the first build session
+
+- Unit tests: **53 passed** (+1 real-plan test passed when `CUE_SAMPLE_PDF` was set).
+- Voice following, end-to-end in Chromium under the production CSP with the network blocked: synthetic speech of the Opening (76 words) and Part 1 (146 spoken words, with ▸ cues) of a real demo plan was followed to the end of each section; the Next button glowed; the section never changed by itself. See [VOICE.md](VOICE.md) for what this did not cover.
+- Rust tests: passed. `cargo build` on Linux: no warnings.
+- End-to-end on the real Tauri app (Linux, WebKitGTK, Xvfb): **17/17 passed**. This includes a check that an edit is saved to the section being edited and no other. That check caught and led to the fix of a bug where a notification appearing or disappearing reloaded the editor and jumped back to the first section.
+- Pause/resume in Chromium with a fake microphone: auto-scroll moved while speech played and stopped about a second after it ended. It held still while the pointer was over the text. Ctrl + Alt + P paused and resumed both auto-scroll and voice following.
+- UI flow in Chromium with **every non-local network request blocked**: import, edit, preview, teleprompter (all modes, reference, display panel, compact) and **OCR of a scanned PDF**. No external requests were attempted and there were no console errors.
+
+## Real demonstration plan (demo-plan.pdf)
+
+Imported into **8 run-through sections**: Opening, Parts 1–6 (Part 6 marked optional) and Closing. Planned times were taken from the headings. There are **6 reference sections**: Overview, At a glance, If something goes wrong, Cheat sheet, Tough questions, Checklist. All Do / You should see / Say / How it works tables were converted row by row, including cells that wrap across several lines.
+
+## Not tested here — please test on your Windows laptop
+
+The app was built and tested on Linux. These need a real Windows 10/11 machine:
+
+| Area | How to test |
+|---|---|
+| Windows build and per-user install without admin | Option A or B in BUILD_AND_INSTALL.md |
+| **Teams screen-sharing privacy** | Procedure in SCREEN_SHARING.md (whole screen and single window) |
+| Capture-exclusion badge shows "Private" | Start the teleprompter. The badge is in the header |
+| Always-on-top over Teams, browser and full-screen apps | Open the teleprompter, click into Teams and the browser |
+| Transparency, rounded window, dragging, resize grip, lock | Use the header and corner grip, and the lock button |
+| Multiple monitors and different scaling (e.g. 100% + 150%) | Move the window to the second screen, close it, reopen it. It should return there. Unplug the monitor and reopen. It should come back on screen |
+| Global hotkeys while Teams has focus | Ctrl+Alt+PgDn / PgUp / H with Teams focused |
+| Hotkey conflicts with company tools | A warning appears in the teleprompter's Display panel if a hotkey is taken |
+| Clean uninstall | Settings → Apps → Cue → Uninstall, then check `%LOCALAPPDATA%` |
+| AI assistant with a real model | Install Ollama, `ollama pull phi4-mini`, run `npm run eval:ai`, then try ✦ on your demo plan |
+| Offline operation | Turn off Wi-Fi, import a PDF and present |
+| Voice following with your real microphone and voice | Rehearse a full run with Teams open on the same microphone. Check the Windows microphone permission and how accurately it follows you |

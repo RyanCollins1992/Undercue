@@ -1,0 +1,110 @@
+# User guide
+
+## 1. Import a demonstration
+
+1. Open **Cue**.
+2. Click **Import PDF**, or drag a PDF into the window.
+3. Cue reads the PDF on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
+4. The editor opens. Check anything marked with an amber **review** note.
+
+Each demonstration keeps its own script and sections. The original PDF is stored separately and is never modified.
+
+**Name:** Cue uses the PDF's title. If the title is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
+
+## 2. What the importer produces
+
+| Part of your PDF | Where it goes |
+|---|---|
+| Large or bold headings (e.g. "Part 1. …", "Opening") | One section each, in the original order |
+| "(about 2 minutes)" in a heading | Planned time, shown in the teleprompter |
+| Text after the duration (e.g. "Press Reset conversation first") | Important reminder at the top of the section |
+| "Say:" text and quoted speech | Speaking script (quotation marks removed) |
+| "Do / You should see / Say / How it works" tables | Each row becomes an action cue (▸) in the script, followed by the words to say. The action plus "You should see" goes to Actions, and "How it works" goes to Key points |
+| "Tech to mention:", "Guardrail to name:" … | Key points, with any quoted wording moved into the script |
+| "Watch out for", "Remember", "Make sure" … | Important reminders |
+| Sentences starting with Click, Open, Type, Navigate… | Demonstration actions |
+| "Next, let's…" / "Moving on…" | Transition |
+| Cheat sheets, tough questions, checklists, "At a glance", troubleshooting | **Reference** sections. They are kept out of the run-through and open from the teleprompter's 📖 menu |
+| Images, figures, tables | A note to check the page, plus "Refer to Figure N" reminders |
+| TBC / TBD / TODO | A review flag |
+
+If no headings are found, Cue creates one section per page and tells you.
+
+## 3. Edit the script
+
+- **Sections sidebar.** Drag to reorder, or use the ↑ ↓ buttons. **+** adds a section after the selected one.
+- **Section type.** *Opening*, *Main* and *Closing* sections form the run-through. *Reference* sections are opened on demand.
+- **Merge** joins the selected section with the next one. **Split** cuts the speaking script at the cursor and moves the rest into a new section.
+- **Formatting.** Bold, italic, highlight (important phrases), heading, **▸ Cue** (an on-screen step inside the script), bullet and numbered lists, undo/redo. Copy and paste work as usual.
+- Changes save automatically ("Saved" appears next to the name).
+- **Preview** shows every section as it will appear in Full Notes mode.
+- **Source PDF menu.** **Replace PDF** stores a new source without changing your script. **Rebuild script from PDF** re-runs the conversion, and can keep a copy of your edited version first.
+
+### AI assistant (optional)
+
+Turn it on in **Settings → AI assistant**, using either a local model (Ollama) or copy-prompt mode. Then click **✦** above a section:
+- **Make speakable** writes the speaking script from the section's notes.
+- **Suggest a transition** links the section to the next one.
+
+You see exactly what will be sent. Every suggested paragraph shows where it came from, and anything not in your notes is marked in red. Edit or untick paragraphs, then choose **Replace script**, **Add to end** or **Discard**. **Undo** is offered afterwards. See [AI_ASSISTANT.md](AI_ASSISTANT.md).
+
+## 4. Present
+
+Click **Start teleprompter** (or **Present** on the library card).
+
+**Expanded mode** shows:
+- the progress tracker (click any segment to jump), the section number and title (click for a jump list and *Restart demonstration*), and the planned minutes;
+- **Focus / Presenter / Full** modes:
+  - *Focus*: only the speaking script.
+  - *Presenter*: the script, plus Don't-forget reminders and Do actions.
+  - *Full*: everything, plus Key points, the next section's talking points and the transition.
+- the footer: **Prev**, **Back** (return to where you were before a jump), **✓ Mark complete**, **auto-scroll** (pauses for 2.5 s whenever you scroll by hand), and **Next: <section>**.
+- the header: timer (click to pause; shows planned total), privacy badge, display settings (text size, line spacing, background opacity, scroll speed), lock position, collapse, hide and close.
+
+**Compact mode** shows the section title, main speaking prompt, progress, Previous/Next, expand and hide.
+
+**Pause and resume.** One control pauses whichever is moving the text:
+- **Ctrl + Alt + P** (or Space when the teleprompter has focus) pauses and resumes. With auto-scroll on, it holds the text still. With voice following on, Cue keeps listening but stops following, which is useful while you answer a question. Anything said while paused is ignored when you resume, so it can't make the text jump.
+- **Pause while the pointer is over the text** (on by default): auto-scroll holds still while your mouse is over the script, so you can read or scroll by hand.
+- **Pause when I stop talking** (off by default, Display panel): auto-scroll moves only while you are speaking and waits when you stop. It uses microphone volume only (no speech recognition) and adapts to background noise such as fans.
+- Scrolling by hand always wins. Auto-scroll eases in and out instead of jerking, and a strip above the footer always says why it's paused, with quick − / + speed buttons.
+
+**Voice following (optional).** Click the microphone button to have Cue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. See [VOICE.md](VOICE.md).
+
+Cue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
+
+The window can be dragged by its header and resized from the bottom-right corner, and it remembers its position and size separately for compact and expanded mode. If a saved position is on a monitor that is no longer connected, the window reappears on screen.
+
+### Default keyboard shortcuts
+
+These work even while Teams or your browser has focus. Change them in **Settings**.
+
+| Action | Shortcut |
+|---|---|
+| Next section | Ctrl + Alt + PgDn |
+| Previous section | Ctrl + Alt + PgUp |
+| **Panic** hide / show teleprompter | Ctrl + Alt + H |
+| Full script / smart prompts / keywords | Ctrl + Alt + M |
+| Click-through on / off | Ctrl + Alt + T |
+| Expand / collapse | Ctrl + Alt + X |
+| Text size + / − | Ctrl + Alt + = / Ctrl + Alt + − |
+| Scroll up / down | Ctrl + Alt + K / Ctrl + Alt + J |
+| Voice following on / off | Ctrl + Alt + V |
+| Pause / resume (auto-scroll or voice following) | Ctrl + Alt + P (or Space when the teleprompter has focus) |
+
+Panic hide/show and click-through are registered by Cue's native code whenever Cue is running, even if global hotkeys are turned off, so you can always hide the script or get the mouse back. If another app has taken one of them, the bar at the top of the main window has the same buttons.
+
+For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md)).
+
+These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts. They also avoid Ctrl+Alt+vowels, which type á é í ó ú on UK and Irish keyboards, and Ctrl+Alt+arrows, which rotate the screen on some Intel graphics drivers. When the teleprompter itself has focus, ← → ↑ ↓, PgUp/PgDn and + / − also work.
+
+## 5. Library
+
+On a demonstration card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and stored PDF) and Delete (asks first).
+
+## 6. Before a live demo
+
+1. Open the demonstration and read every amber review flag.
+2. Do the screen-sharing test in [SCREEN_SHARING.md](SCREEN_SHARING.md).
+3. If you use voice following, rehearse a full run with it switched on, with Teams open and using the same microphone.
+4. Rehearse once with the teleprompter, Next/Prev hotkeys and the window where you want it, then **lock** it.

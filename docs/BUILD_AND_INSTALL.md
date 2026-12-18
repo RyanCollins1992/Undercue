@@ -1,0 +1,65 @@
+# Build, install, verify and uninstall
+
+> **Company laptop:** installing build tools (Visual Studio Build Tools, Rust) or an unsigned app may need IT approval. Do not try to get around application allowlisting, SmartScreen or endpoint protection. Ask IT, or build on a machine you are allowed to use (for example with the GitHub Actions workflow below) and give IT the installer, its checksum and this repository to review.
+
+## Option A — build with GitHub Actions (no tools on your laptop)
+
+1. Push this folder to a **private** GitHub repository.
+2. Go to **Actions → Build Windows → Run workflow** (`.github/workflows/build-windows.yml`). It runs only when started manually.
+3. Download the `cue-windows` artifact. It contains:
+   - `Cue_1.0.0_x64-setup.exe`: per-user installer, **no administrator rights needed**
+   - `Cue_1.0.0_x64_en-US.msi`: per-machine installer for IT deployment (needs admin)
+   - `SHA256SUMS.txt`
+4. Verify the checksum (see below), then install.
+
+## Option B — build on Windows
+
+Prerequisites (one-off):
+
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | 22 LTS | <https://nodejs.org> |
+| Rust | stable, MSVC toolchain | <https://rustup.rs> |
+| Visual Studio Build Tools | 2022, "Desktop development with C++" | Required by Rust on Windows (admin to install) |
+| WebView2 Runtime | Evergreen | Pre-installed on Windows 10/11 |
+
+```powershell
+npm ci                      # installs the exact versions in package-lock.json
+npm test                    # unit tests (PDF conversion, validation)
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+npx tauri build             # → src-tauri\target\release\bundle\nsis\*.exe and \msi\*.msi
+```
+
+For development with hot reload: `npx tauri dev`.
+
+`npm ci`, `cargo` and the first `npm run build` (which downloads the 40 MB speech model, see [VOICE.md](VOICE.md)) need internet access **at build time only**. The built app never uses the internet (the optional AI assistant only talks to a model on your own computer). To build without the model, just let the download fail: voice following will be disabled and everything else works.
+
+## Install
+
+Run `Cue_1.0.0_x64-setup.exe`. It installs for the current user only (`installMode: currentUser`). It:
+- needs no administrator rights,
+- adds no services, scheduled tasks or start-up entries,
+- does not download WebView2. `webviewInstallMode` is `skip`, so the installer makes no network connection. WebView2 is already part of Windows 10/11; if a machine lacks it, IT must install it.
+
+The installer is **not code-signed**, so Windows SmartScreen may warn about an unknown publisher. Signing needs a code-signing certificate, which your company would normally provide. Do not disable SmartScreen to install it. Ask IT if the warning blocks installation.
+
+## Verify build integrity
+
+1. **Checksums.** Compare the installer hash with `SHA256SUMS.txt` from the same build:
+   ```powershell
+   Get-FileHash .\Cue_1.0.0_x64-setup.exe -Algorithm SHA256
+   ```
+2. **Pinned dependencies.** `package-lock.json` and `src-tauri/Cargo.lock` pin every dependency version and its integrity hash. `npm ci` and `cargo --locked` refuse to build if anything differs. The speech model is checked against `scripts/vosk-model.sha256` (commit this file after your first build).
+3. **Source review.** All application logic is in `src/` (TypeScript) and `src-tauri/src/` (about 300 lines of Rust). There is no obfuscated or minified first-party code in the repository.
+4. **Network check (optional).** While Cue is running, `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` should show no connections. See [SECURITY.md](SECURITY.md).
+
+Builds are not bit-for-bit reproducible across machines (compiler paths and timestamps differ), so verify checksums against the build you or IT produced.
+
+## Uninstall
+
+1. **Settings → Apps → Installed apps → Cue → Uninstall** (or *Add or remove programs*).
+2. The uninstaller offers to delete application data. To remove it manually, delete:
+   - `%LOCALAPPDATA%\com.cue.teleprompter\` (your demonstrations, stored PDFs, preferences, and WebView2 cache)
+   - `%LOCALAPPDATA%\Cue\` (the program, if anything is left)
+
+Nothing else is written to the system: no registry entries beyond the standard uninstall entry, no services and no start-up items.

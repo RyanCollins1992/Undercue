@@ -1,0 +1,73 @@
+# Security and privacy
+
+This document is written so that you or your IT/security team can check what Cue does. Cue has **not** been independently audited, security-tested or approved by any organisation. Please do not treat it as enterprise-approved until your IT team has reviewed it.
+
+## Summary
+
+| Question | Answer |
+|---|---|
+| Network connections | **None to the internet.** Exception: if you turn on the optional AI assistant in *Local model* mode, the native side connects to a model server on **your own computer only** (`127.0.0.1` / `localhost`), using an HTTP client compiled without TLS and with proxies disabled. Otherwise there are **no connections at all**. The app's windows never make network requests: the Content-Security-Policy blocks all external hosts (`connect-src 'self' ipc:`). The installer does not download WebView2. |
+| AI or cloud services | None by default. PDF conversion is rule-based. The optional AI assistant uses a model on your own machine (Ollama) or a copy-prompt workflow, and never contacts a cloud service itself. Optional speech recognition runs locally (Vosk, bundled). |
+| Telemetry, analytics, ads, tracking | None. |
+| Microphone | **Only for two optional features, both off until you switch them on:** voice following, and auto-scroll's *pause when I stop talking* (volume only, no recognition). Audio is processed in memory on this computer and never recorded, stored or sent. Microphone access is granted to the teleprompter window only. See [VOICE.md](VOICE.md). |
+| Camera, location, screen recording | Never used. These web permissions are always denied (`on_permission_request` in `src-tauri/src/lib.rs`). |
+| Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered from Cue's native code whenever Cue is running, so the presenter can always hide the script or get the mouse back. Cue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. |
+| Files | Cue reads only the PDF you choose in the file picker or drag into the window. It writes only inside its own data folder. |
+| Administrator rights | Not needed (per-user installer). |
+| Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. |
+| Microsoft Teams | Not accessed. Cue does not read meetings, messages, audio, video or accounts. |
+| Remote code | None. All code ships in the installer. Nothing is downloaded or evaluated at runtime (`isEvalSupported: false` for pdf.js; the CSP has no `unsafe-eval`). |
+
+## Data storage
+
+All data is in `%LOCALAPPDATA%\com.cue.teleprompter\` (local, not roaming):
+
+```
+prefs.json               theme, teleprompter settings, window positions, shortcuts, progress per demonstration
+demos\<id>\demo.json     presenter script and section structure (your edits)
+demos\<id>\source.pdf    exact copy of the imported PDF (never modified)
+EBWebView\               WebView2's own cache (created by Windows' web runtime)
+```
+
+The Rust storage layer (`src-tauri/src/storage.rs`) only accepts demonstration ids made of letters, digits and `-`. A crafted id cannot reach files outside this folder, and a unit test covers this. Writes go to a temporary file first and are then renamed, so a crash cannot leave a half-written file. Every file read is validated and repaired (`validateDemo` in `src/model.ts`) before use.
+
+Data is **not encrypted** at rest. It is protected by your Windows account and any disk encryption (e.g. BitLocker) on the laptop. Do not import PDFs your company would not allow on that laptop.
+
+## Permissions (Tauri capabilities)
+
+Tauri grants each window only the permissions listed in `src-tauri/capabilities/`:
+
+- **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
+- **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
+- **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Cue's own teleprompter window.
+- **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, validated in Rust with a unit test), `ai_log` (local log, no text unless you opt in).
+- **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `save_prefs`, `data_dir`, `set_capture_exclusion`.
+
+No file-system, shell, HTTP, opener, updater or clipboard plugins are included.
+
+**Web permissions** (`on_permission_request`): microphone is allowed for the `prompter` window only; everything else (camera, location, notifications, clipboard read, sensors, MIDI, file system access…) is denied for every window.
+
+## Handling untrusted PDF content
+
+- PDF text is **data, never instructions**. It is HTML-escaped when the script is generated. All stored script HTML goes through an allow-list sanitiser (`src/lib/sanitize.ts`) before display: only formatting tags, no attributes, links, images, scripts or styles.
+- pdf.js runs with JavaScript evaluation off and XFA disabled. PDF links, forms and embedded JavaScript are ignored.
+- A strict CSP is set in `src-tauri/tauri.conf.json`. `'wasm-unsafe-eval'` is allowed only so the bundled OCR and speech WebAssembly can run. `'unsafe-inline'` is allowed for styles only. The speech engine's worker (`/vendor/vosk/vosk-worker.js`, extracted from vosk-browser at build time) uses Emscripten's `new Function` internally. It runs as a separate worker served from the app's own files, so the windows themselves keep a policy without `unsafe-eval`.
+- Very large inputs are rejected (PDF > 200 MB, script file > 20 MB).
+
+## AI assistant safeguards
+
+- Off by default. Nothing is changed without your approval, and every change can be undone.
+- PDF text is sent as escaped data inside `<SOURCE>` tags. Lines that look like instructions to an AI are flagged before sending, and any suggestion that repeats them is marked.
+- Replies must match a JSON schema. Invalid or cut-off replies are retried once, then discarded, leaving your text untouched.
+- A code-based fact check marks numbers, names and technical terms that aren't in your notes.
+
+## Known limitations
+
+- **Screen-capture exclusion is best-effort** and was not tested in Teams. See [SCREEN_SHARING.md](SCREEN_SHARING.md).
+- The installer is unsigned. SmartScreen will warn until it is signed with a company certificate.
+- Third-party libraries contain URLs that are never used at runtime. For example, tesseract.js has a default CDN path that Cue overrides with bundled files, and the CSP would block it anyway. You can confirm the app is offline with the network check in [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md).
+- PDF parsing uses pdf.js (Mozilla's PDF reader). Like any parser it could contain undiscovered bugs. Only import PDFs from sources you trust, and keep Cue updated by rebuilding with patched dependencies (`npm audit`, `cargo audit`).
+- Global hotkeys are system-wide while the teleprompter is open, so the same combination will not reach other apps during that time.
+- The speech model is downloaded at **build** time from alphacephei.com (the Vosk project) and pinned by SHA-256 after the first download. The app never downloads it.
+- vosk-browser 0.0.8 (last released 2022) bundles an old `uuid` library that `npm audit` reports (GHSA-w5hq-g745-h8pq, moderate). The advisory concerns `uuid` v3/v5/v6 with a caller-supplied buffer. vosk-browser only calls `v4()`, so Cue is not affected, but the warning will appear in audits.
+- Data at rest is not encrypted by Cue.

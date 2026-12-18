@@ -1,0 +1,339 @@
+// Converts structured PDF content into presenter sections.
+//
+// This is rule-based and deterministic. It reorganises the author's own words
+// into Script / Actions / Key points / Reminders / Transition. It never adds
+// product facts or claims: the only words it introduces are structural labels
+// (e.g. "You should see:"). Anything it can't place confidently is flagged.
+
+import type { Demo, ReviewFlag, Section, SectionKind } from '../../model';
+import { SCHEMA_VERSION, uid } from '../../model';
+import type { Run } from './layout';
+import { runsText } from './layout';
+import type { Block, RawSection, Structured } from './structure';
+import { KNOWN_LABEL } from './structure';
+
+type Bucket = 'script' | 'actions' | 'points' | 'reminders' | 'transition';
+interface Item { kind: 'p' | 'li' | 'cue' | 'qa'; html: string; extra?: string }
+
+// ------------------------------------------------------------------ html
+
+export const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export function runsHtml(runs: Run[]): string {
+  return runs.map(r => {
+    if (!r.text.trim()) return esc(r.text);
+    const lead = r.text.match(/^\s*/)![0], trail = r.text.match(/\s*$/)![0];
+    let h = esc(r.text.trim());
+    if (r.mono) h = `<code>${h}</code>`;
+    if (r.italic) h = `<em>${h}</em>`;
+    if (r.bold) h = `<strong>${h}</strong>`;
+    return (lead ? ' ' : '') + h + (trail ? ' ' : '');
+  }).join('').replace(/<\/strong>(\s*)<strong>/g, '$1').replace(/ {2,}/g, ' ').trim();
+}
+
+function serialize(items: Item[]): string {
+  let out = '';
+  let list: string[] = [];
+  const flush = () => { if (list.length) { out += `<ul>${list.join('')}</ul>`; list = []; } };
+  for (const it of items) {
+    if (it.kind === 'li') { list.push(`<li><p>${it.html}</p>${it.extra ? `<p>${it.extra}</p>` : ''}</li>`); continue; }
+    flush();
+    if (it.kind === 'cue') out += `<h3>${it.html}</h3>`;
+    else out += `<p>${it.html}</p>`;
+  }
+  flush();
+  return out;
+}
+
+// ------------------------------------------------------------- classifying
+
+const ACTION_VERBS = /^(click|tap|press|open|close|navigate|go to|go back|switch|select|choose|pick|type|enter|paste|copy|show|demo|demonstrate|launch|start|stop|run|restart|log ?in|sign in|scroll|drag|drop|upload|download|create|submit|save|delete|change|set|toggle|turn|expand|collapse|hover|point to|highlight|refresh|reload|filter|search|sort|share|draft|approve|reject|wait|check that|tick|untick|load|import|export|zoom|minimi[sz]e|maximi[sz]e)\b/i;
+const REMINDER_RE = /\b(remember|don'?t forget|do not forget|make sure|ensure|be sure|important|watch out|careful|caution|warning|avoid|never|must not|mustn'?t|note:)\b/i;
+const TRANSITION_RE = /^(next,|now let'?s|let'?s (now )?(move|turn|look|switch|go)|moving on|that brings us|which brings us|this leads|with that,|so,? next|transition|before we move)/i;
+const EXPLAIN_THAT = /^(explain|mention|say|state|stress|emphasi[sz]e|point out|highlight|note|tell (them|the audience)|remind (them|the audience))\s+that\s+/i;
+const PLACEHOLDER_RE = /\b(TBC|TBD|TODO|to be confirmed|to be decided|XXX+|\?\?+|lorem ipsum)\b/i;
+const FIGURE_RE = /\b(figure|fig\.|screenshot|diagram|image|chart|graph|illustration|table)\s*\d+/i;
+
+function labelOf(runs: Run[]): { label: string; rest: Run[] } | null {
+  const idx = runs.findIndex(r => r.text.trim());
+  const first = runs[idx];
+  if (!first) return null;
+  const m = first.text.match(/^\s*(.{1,40}?):\s*/);
+  if (!m || m[1].split(/\s+/).length > 6) return null;
+  if (!first.bold && !KNOWN_LABEL.test(m[1].trim())) return null;
+  const rest = runs.slice(idx).map(r => ({ ...r }));
+  rest[0].text = rest[0].text.slice(m[0].length);
+  if (!rest[0].text) rest.shift();
+  return { label: m[1].trim(), rest };
+}
+
+function bucketForLabel(label: string): Bucket | 'say+points' {
+  const l = label.toLowerCase();
+  if (/^(say|script|what to say|speak|you say|talk track|wording)\b/.test(l)) return 'script';
+  if (/(watch out|warning|caution|important|remember|forget|note|tip|beware|careful|heads up|check)/.test(l)) return 'reminders';
+  if (/(transition|segue|bridge|next up|lead[- ]in)/.test(l)) return 'transition';
+  if (/^(do|action|actions|click|step|steps|demo|show|setup|set up|prepare)\b/.test(l)) return 'actions';
+  if (/(mention|to name|key|message|point|highlight|emphasi|limit|benefit|value|tech)/.test(l)) return 'say+points';
+  return 'points';
+}
+
+/** Splits text into a lead-in and the longest quoted passage, if any. */
+function splitQuote(runs: Run[]): { lead: Run[]; quote: Run[] } | null {
+  const text = runsText(runs);
+  const m = text.match(/["“]([^"”]{25,})["”]/);
+  if (!m || m.index === undefined) return null;
+  const start = m.index;
+  const end = start + m[0].length;
+  const slice = (a: number, b: number) => {
+    const out: Run[] = []; let pos = 0;
+    for (const r of runs) {
+      const s = Math.max(a, pos), e = Math.min(b, pos + r.text.length);
+      if (e > s) out.push({ ...r, text: r.text.slice(s - pos, e - pos) });
+      pos += r.text.length;
+    }
+    return out;
+  };
+  return { lead: slice(0, start), quote: slice(start, end) };
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------------------------------------------------------------- headings
+
+export function parseHeading(raw: string) {
+  let title = raw.replace(/\s+/g, ' ').trim();
+  let minutes: number | undefined;
+  let suffix = '';
+  const dur = title.match(/\(\s*(?:about|approx\.?|approximately|around|~|c\.)?\s*([\d.]+)\s*(?:[-–to]+\s*([\d.]+))?\s*(minutes?|mins?|m|seconds?|secs?|s)\b[^)]*\)/i);
+  if (dur && dur.index !== undefined) {
+    const n = parseFloat(dur[2] ?? dur[1]);
+    minutes = /^s/i.test(dur[3]) ? Math.round((n / 60) * 10) / 10 : n;
+    suffix = title.slice(dur.index + dur[0].length).replace(/^[\s.,;:–—-]+/, '').trim();
+    title = title.slice(0, dur.index).trim().replace(/[\s.,;:–—-]+$/, '');
+  }
+  const optional = /\boptional\b/i.test(title);
+  return { title, minutes, suffix, optional };
+}
+
+export function kindForTitle(title: string): SectionKind {
+  const t = title.toLowerCase();
+  if (/^(part|section|step|stage|phase|module|chapter|demo)\s*\d+/.test(t) || /^\d+[.)]?\s/.test(t)) return 'main';
+  if (/(cheat ?sheet|tough questions|faq|frequently asked|glossary|appendix|checklist|if something goes wrong|troubleshoot|at a glance|reference|contents|contingenc|backup plan|before the demo|preparation|prep notes|overview of timings|q&a prep|anticipated questions|likely questions)/.test(t)) return 'reference';
+  if (/^(intro|introduction|opening|welcome|kick-?off|agenda|overview|context|background)\b/.test(t)) return 'intro';
+  if (/^(clos|conclu|wrap|summary|recap|close|questions|q ?& ?a|next steps|thank|final)/.test(t)) return 'conclusion';
+  return 'main';
+}
+
+// --------------------------------------------------------------- sections
+
+interface Ctx { explicitSay: boolean }
+
+function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, flaggedPages: Set<number>): Section {
+  const h = rs.preamble ? { title: rs.title, minutes: undefined, suffix: '', optional: false } : parseHeading(rs.title);
+  const b: Record<Bucket, Item[]> = { script: [], actions: [], points: [], reminders: [], transition: [] };
+  const flags: ReviewFlag[] = [];
+  const flag = (message: string, level: ReviewFlag['level'] = 'warn', page?: number) => flags.push({ id: uid(), message, level, page });
+
+  // Text after the heading's duration, e.g. "Press Reset conversation first".
+  if (h.suffix) b.reminders.push({ kind: 'li', html: `<strong>${esc(cap(h.suffix))}</strong>` });
+
+  let listBucket: Bucket | null = null;
+  let pendingSub: string | null = null;
+  let tables = 0;
+  const tablePages = new Set<number>();
+  const defaultNarrative: Bucket = ctx.explicitSay ? 'points' : 'script';
+  const put = (bucket: Bucket, item: Item) => {
+    if (pendingSub) { b[bucket].push({ kind: 'p', html: `<strong>${esc(pendingSub)}</strong>` }); pendingSub = null; }
+    b[bucket].push(item);
+  };
+
+  for (const blk of rs.blocks) {
+    if (blk.type === 'subheading') { pendingSub = blk.text; listBucket = null; continue; }
+    if (blk.type === 'table') { tables++; tablePages.add(blk.page); convertTable(blk, put); listBucket = null; continue; }
+
+    const text = runsText(blk.runs).trim();
+    if (PLACEHOLDER_RE.test(text)) flag(`The PDF marks something as unconfirmed: “${clip(text)}”`, 'warn', blk.page);
+    const fig = text.match(FIGURE_RE);
+    if (fig) put('reminders', { kind: 'li', html: `Refer to ${esc(fig[0])} in the source PDF (page ${blk.page})` });
+
+    if (blk.type === 'bullet') {
+      const lab = labelOf(blk.runs);
+      if (lab) {
+        const bk = bucketForLabel(lab.label);
+        put(bk === 'say+points' ? 'points' : bk, { kind: 'li', html: runsHtml(blk.runs) });
+        continue;
+      }
+      const bucket = listBucket ?? (blk.checkbox || ACTION_VERBS.test(text) ? 'actions' : REMINDER_RE.test(text) ? 'reminders' : 'points');
+      put(bucket, { kind: 'li', html: (blk.checkbox ? '☐ ' : '') + runsHtml(blk.runs) });
+      continue;
+    }
+
+    // paragraph
+    listBucket = null;
+    if (blk.runs.every(r => !r.text.trim() || r.bold) && text.split(/\s+/).length <= 8 && !/[.!?]$/.test(text)) {
+      pendingSub = text.replace(/:$/, ''); // short bold line = sub-heading
+      continue;
+    }
+    const lab = labelOf(blk.runs);
+    if (lab) {
+      const bk = bucketForLabel(lab.label);
+      const restText = runsText(lab.rest).trim();
+      if (!restText) { listBucket = bk === 'say+points' ? 'points' : bk; pendingSub = lab.label; continue; }
+      if (bk === 'script') { put('script', { kind: 'p', html: runsHtml(unquote(lab.rest)) }); continue; }
+      if (bk === 'say+points') {
+        const q = splitQuote(lab.rest);
+        if (q && runsText(q.lead).trim()) {
+          put('points', { kind: 'li', html: `<strong>${esc(lab.label)}:</strong> ${runsHtml(trimRunsCopy(q.lead))}` });
+          put('script', { kind: 'p', html: runsHtml(unquote(q.quote)) });
+        } else if (q) {
+          // the whole label is a line to say, e.g. Guardrail to name: "…"
+          put('script', { kind: 'p', html: `<strong>${esc(lab.label)}:</strong> ${runsHtml(unquote(lab.rest))}` });
+        } else put('points', { kind: 'li', html: runsHtml(blk.runs) });
+        continue;
+      }
+      put(bk, { kind: bk === 'transition' ? 'p' : 'li', html: runsHtml(blk.runs) });
+      continue;
+    }
+    const et = text.match(EXPLAIN_THAT);
+    if (et) { put('script', { kind: 'p', html: esc(cap(text.slice(et[0].length))) }); continue; }
+    if (/^["“]/.test(text) && /["”][.!?]?$/.test(text)) { put('script', { kind: 'p', html: runsHtml(unquote(blk.runs)) }); continue; }
+    if (TRANSITION_RE.test(text)) { put('transition', { kind: 'p', html: runsHtml(blk.runs) }); continue; }
+    if (ACTION_VERBS.test(text)) { put('actions', { kind: 'li', html: runsHtml(blk.runs) }); continue; }
+    if (REMINDER_RE.test(text)) { put('reminders', { kind: 'li', html: runsHtml(blk.runs) }); continue; }
+    put(defaultNarrative, { kind: defaultNarrative === 'script' ? 'p' : 'li', html: runsHtml(blk.runs) });
+  }
+  if (pendingSub) b.points.push({ kind: 'p', html: `<strong>${esc(pendingSub)}</strong>` });
+
+  const kind = rs.preamble ? (ctx.explicitSay ? 'reference' : 'intro') : kindForTitle(h.title);
+
+  if (tables) flag(`Converted ${tables} table${tables > 1 ? 's' : ''} on page ${[...tablePages].join(', ')} into notes. Check the rows lined up correctly.`, 'info');
+  for (const p of rs.pages) {
+    const n = images.get(p) ?? 0;
+    if (n && flaggedPages.has(p)) continue;
+    flaggedPages.add(p);
+    if (n) flag(`Page ${p} contains ${n === 1 ? 'an image' : `${n} images`} (screenshot, diagram or logo). Check whether you need to refer to it.`, 'info', p);
+  }
+  const words = Object.values(b).flat().map(i => i.html.replace(/<[^>]+>/g, ' ')).join(' ').split(/\s+/).filter(Boolean).length;
+  if (kind !== 'reference') {
+    if (words < 12) flag('Very little content was found for this section. Check the PDF or add your own notes.');
+    else if (!b.script.length) flag('No wording to say was found for this section. Your talking points are shown instead. You may want to write the script yourself.', 'info');
+  }
+
+  return {
+    id: uid(),
+    title: h.title || 'Untitled section',
+    kind,
+    optional: h.optional || undefined,
+    minutes: h.minutes,
+    script: serialize(b.script),
+    actions: serialize(b.actions),
+    points: serialize(b.points),
+    reminders: serialize(b.reminders),
+    transition: serialize(b.transition),
+    flags,
+    pages: rs.pages,
+  };
+}
+
+function trimRunsCopy(runs: Run[]): Run[] {
+  const r = runs.map(x => ({ ...x }));
+  if (r.length) { r[0].text = r[0].text.replace(/^\s+/, ''); r[r.length - 1].text = r[r.length - 1].text.replace(/\s+$/, ''); }
+  return r.filter(x => x.text);
+}
+
+/** Removes the wrapping quotation marks around spoken text. */
+function unquote(runs: Run[]): Run[] {
+  const r = trimRunsCopy(runs);
+  if (!r.length) return r;
+  const t0 = r[0].text, tn = r[r.length - 1].text;
+  if (/^["“]/.test(t0) && /["”][.!?]?$/.test(tn)) {
+    r[0].text = t0.slice(1);
+    r[r.length - 1].text = r[r.length - 1].text.replace(/["”]([.!?]?)$/, '$1');
+  }
+  return r.filter(x => x.text);
+}
+
+const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// ------------------------------------------------------------------ tables
+
+type Role = 'action' | 'expect' | 'say' | 'explain' | 'question' | 'answer' | 'other';
+
+function roleOf(h: string, all: string[]): Role {
+  const t = h.toLowerCase().trim();
+  const hasQuestion = all.some(x => /question|if you see|problem|issue|symptom|^q$/i.test(x));
+  if (/question|if you see|problem|issue|symptom|^q$/.test(t)) return 'question';
+  if (hasQuestion && /answer|response|do this|fix|solution|what to do|^a$/.test(t)) return 'answer';
+  if (/^(do|action|actions|step|steps|what to do|click|instruction|task|you do)$/.test(t)) return 'action';
+  if (/should see|expect|result|outcome|what you see|you'?ll see|on screen/.test(t)) return 'expect';
+  if (/^say$|what to say|script|talk ?track|speak|wording|say this|narration|you say/.test(t)) return 'say';
+  if (/how it works|why|explanation|detail|notes?$|background|behind|context/.test(t)) return 'explain';
+  return 'other';
+}
+
+function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: Item) => void) {
+  const roles = t.headers.map(h => roleOf(h, t.headers));
+  const col = (r: Role) => roles.indexOf(r);
+  const cell = (row: Run[][], i: number) => (i >= 0 && row[i] && runsText(row[i]).trim() ? row[i] : null);
+  const isSteps = col('action') >= 0 || col('say') >= 0;
+  const isQA = col('question') >= 0;
+
+  for (const row of t.rows) {
+    if (isSteps) {
+      const act = cell(row, col('action')), exp = cell(row, col('expect')), say = cell(row, col('say')), why = cell(row, col('explain'));
+      if (act) {
+        put('actions', { kind: 'li', html: runsHtml(act), extra: exp ? `<em>${esc(t.headers[col('expect')])}:</em> ${runsHtml(exp)}` : undefined });
+        put('script', { kind: 'cue', html: esc(runsText(act).trim()) });
+      } else if (exp) put('reminders', { kind: 'li', html: `<em>${esc(t.headers[col('expect')])}:</em> ${runsHtml(exp)}` });
+      if (say) put('script', { kind: 'p', html: runsHtml(unquote(say)) });
+      if (why) put('points', { kind: 'li', html: runsHtml(why) });
+      // any unrecognised columns are kept as points so nothing is lost
+      roles.forEach((r, i) => { if (r === 'other' || r === 'question' || r === 'answer') { const c = cell(row, i); if (c) put('points', { kind: 'li', html: `<em>${esc(t.headers[i])}:</em> ${runsHtml(c)}` }); } });
+    } else if (isQA) {
+      const q = cell(row, col('question'));
+      const rest = row.map((c, i) => (i !== col('question') && runsText(c).trim() ? runsHtml(c) : '')).filter(Boolean).join(' — ');
+      if (q) put('points', { kind: 'li', html: `<strong>${runsHtml(q)}</strong>`, extra: rest || undefined });
+    } else {
+      const cells = row.map(c => (runsText(c).trim() ? runsHtml(c) : '')).filter(Boolean);
+      if (!cells.length) continue;
+      const head = cells[0].startsWith('<strong>') ? cells[0] : `<strong>${cells[0]}</strong>`;
+      put('points', { kind: 'li', html: `${head}${cells.length > 1 ? ' — ' + cells.slice(1).join(' — ') : ''}` });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- document
+
+export function buildDemo(st: Structured, opts: { fileName: string; sizeBytes: number; pageCount: number; ocrUsed: boolean; images: Map<number, number>; unreadablePages?: number[] }): Demo {
+  const explicitSay = st.sections.some(s => s.blocks.some(b =>
+    (b.type === 'table' && b.headers.some(h => roleOf(h, b.headers) === 'say')) ||
+    ((b.type === 'para' || b.type === 'bullet') && (() => { const l = labelOf(b.runs); return !!l && bucketForLabel(l.label) === 'script'; })())));
+  const ctx: Ctx = { explicitSay };
+  const flaggedPages = new Set<number>();
+  const sections = st.sections.map(s => convertSection(s, ctx, opts.images, flaggedPages));
+
+  const notes: ReviewFlag[] = [];
+  if (opts.ocrUsed) notes.push({ id: uid(), level: 'warn', message: 'Some or all text was read with OCR (the PDF is scanned). Check names, numbers and product terms carefully. OCR cannot detect bold text or tables reliably.' });
+  if (opts.unreadablePages?.length) notes.push({ id: uid(), level: 'warn', message: `No readable text on page ${opts.unreadablePages.join(', ')}. The page may be scanned and OCR could not read it. Check the PDF and add the content yourself.` });
+  if (st.method === 'pages') notes.push({ id: uid(), level: 'warn', message: 'No clear section headings were found, so one section was created per page. Rename, merge or split them as needed.' });
+  if (st.method === 'single') notes.push({ id: uid(), level: 'warn', message: 'No section headings were found, so everything is in one section. Use Split to divide it.' });
+  if (!sections.some(s => s.kind !== 'reference')) sections.forEach(s => { s.kind = 'main'; });
+
+  const generic = /^(demo(nstration)? plan|plan|presentation|agenda|script|notes|untitled|document)$/i;
+  let name = st.title && !generic.test(st.title.trim()) ? st.title : undefined;
+  if (!name && st.subtitle) name = st.subtitle.split(/[:–—|]/)[0].trim();
+  if (!name) name = opts.fileName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim();
+
+  const now = new Date().toISOString();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: uid(),
+    name: name || 'Untitled demonstration',
+    createdAt: now,
+    updatedAt: now,
+    source: { fileName: opts.fileName, sizeBytes: opts.sizeBytes, pageCount: opts.pageCount, importedAt: now, ocrUsed: opts.ocrUsed },
+    notes,
+    sections,
+  };
+}

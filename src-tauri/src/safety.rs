@@ -1,0 +1,178 @@
+//! Presenter safety controls that must work even when the teleprompter's web
+//! page is busy or unfocused: the panic hide/show hotkey and click-through.
+//!
+//! * Both hotkeys are registered here, on the native side, so pressing them
+//!   hides the window directly — it does not depend on JavaScript running.
+//! * Hiding first tells the page to blank the script, then hides the window.
+//!   The app keeps running; pressing the hotkey again restores it.
+//! * Click-through (mouse passes through the window) can only be switched on
+//!   while its own hotkey is registered, so the presenter can always switch it
+//!   off from the keyboard. Showing the window always switches it off.
+//! * The main window offers the same actions as buttons (fallback if another
+//!   app has taken a hotkey).
+
+use serde::Serialize;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+use crate::capture;
+
+const PROMPTER: &str = "prompter";
+pub const EVENT: &str = "cue-safety";
+
+#[derive(Default)]
+pub struct Safety {
+    inner: Mutex<Inner>,
+}
+
+#[derive(Default)]
+struct Inner {
+    panic_key: Option<String>,
+    click_key: Option<String>,
+    click_through: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SafetyState {
+    /// The teleprompter window exists.
+    pub open: bool,
+    pub visible: bool,
+    pub click_through: bool,
+    pub panic_registered: bool,
+    pub click_registered: bool,
+    /// Why a hotkey could not be registered (shown to the presenter).
+    pub panic_error: Option<String>,
+    pub click_error: Option<String>,
+}
+
+fn state(app: &AppHandle) -> SafetyState { state_with(app, None) }
+
+/// `visible` overrides the window system's answer right after we changed it
+/// (some platforms report the new visibility only a moment later).
+fn state_with(app: &AppHandle, visible: Option<bool>) -> SafetyState {
+    let s = app.state::<Safety>();
+    let g = s.inner.lock().unwrap();
+    let w = app.get_webview_window(PROMPTER);
+    SafetyState {
+        open: w.is_some(),
+        visible: w.is_some() && visible.unwrap_or_else(|| w.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false)),
+        click_through: g.click_through,
+        panic_registered: g.panic_key.is_some(),
+        click_registered: g.click_key.is_some(),
+        panic_error: None,
+        click_error: None,
+    }
+}
+
+fn broadcast(app: &AppHandle) {
+    let _ = app.emit(EVENT, state(app));
+}
+
+fn set_click_through_inner(app: &AppHandle, enabled: bool) -> Result<bool, String> {
+    let s = app.state::<Safety>();
+    {
+        let mut g = s.inner.lock().unwrap();
+        if enabled && g.click_key.is_none() {
+            return Err("Click-through needs its keyboard shortcut, so you can always switch it off. That shortcut is not available (another app may be using it).".into());
+        }
+        if let Some(w) = app.get_webview_window(PROMPTER) {
+            w.set_ignore_cursor_events(enabled).map_err(|e| e.to_string())?;
+        } else if enabled {
+            return Err("The teleprompter is not open.".into());
+        }
+        g.click_through = enabled;
+    }
+    broadcast(app);
+    Ok(enabled)
+}
+
+/// Hide or show the teleprompter. Returns whether it is visible afterwards.
+fn visibility(app: &AppHandle, action: &str) -> Result<bool, String> {
+    let Some(w) = app.get_webview_window(PROMPTER) else { return Ok(false) };
+    let visible = w.is_visible().map_err(|e| e.to_string())?;
+    let show = match action { "show" => true, "hide" => false, _ => !visible };
+    if show {
+        // protection back on before the first visible frame
+        capture::reassert(&w);
+        let _ = set_click_through_inner(app, false);
+        let _ = w.emit_to(PROMPTER, "cue-blank", false);
+        w.show().map_err(|e| e.to_string())?;
+        let _ = w.set_always_on_top(true);
+    } else {
+        // blank the script first, then hide; the hide does not wait for the page
+        let _ = w.emit_to(PROMPTER, "cue-blank", true);
+        w.hide().map_err(|e| e.to_string())?;
+    }
+    let _ = app.emit(EVENT, state_with(app, Some(show)));
+    Ok(show)
+}
+
+/// Register (or re-register) the two safety hotkeys. Returns what worked.
+#[tauri::command]
+pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String) -> SafetyState {
+    let gs = app.global_shortcut();
+    let s = app.state::<Safety>();
+    let (old_panic, old_click) = {
+        let mut g = s.inner.lock().unwrap();
+        (g.panic_key.take(), g.click_key.take())
+    };
+    for k in [old_panic, old_click].into_iter().flatten() {
+        let _ = gs.unregister(k.as_str());
+    }
+
+    let panic_res = gs.on_shortcut(panic.as_str(), |app, _sc, ev| {
+        if ev.state() == ShortcutState::Pressed {
+            let _ = visibility(app, "toggle");
+        }
+    });
+    let click_res = if click_through == panic {
+        Err("Same keys as the hide/show shortcut".to_string())
+    } else {
+        gs.on_shortcut(click_through.as_str(), |app, _sc, ev| {
+            if ev.state() == ShortcutState::Pressed {
+                let on = app.state::<Safety>().inner.lock().unwrap().click_through;
+                let _ = set_click_through_inner(app, !on);
+            }
+        })
+        .map_err(|e| e.to_string())
+    };
+
+    {
+        let mut g = s.inner.lock().unwrap();
+        if panic_res.is_ok() { g.panic_key = Some(panic); }
+        if click_res.is_ok() { g.click_key = Some(click_through); }
+    }
+    // without its hotkey, click-through must not stay on
+    if click_res.is_err() {
+        let _ = set_click_through_inner(&app, false);
+    }
+    let mut st = state(&app);
+    st.panic_error = panic_res.err().map(|e| e.to_string());
+    st.click_error = click_res.err();
+    let _ = app.emit(EVENT, st.clone());
+    st
+}
+
+#[tauri::command]
+pub fn prompter_visibility(app: AppHandle, action: String) -> Result<bool, String> {
+    visibility(&app, &action)
+}
+
+#[tauri::command]
+pub fn set_click_through(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    set_click_through_inner(&app, enabled)
+}
+
+#[tauri::command]
+pub fn safety_state(app: AppHandle) -> SafetyState {
+    state(&app)
+}
+
+/// Called when the teleprompter window is destroyed: click-through cannot
+/// carry over into a new window.
+pub fn on_prompter_closed(app: &AppHandle) {
+    app.state::<Safety>().inner.lock().unwrap().click_through = false;
+    broadcast(app);
+}

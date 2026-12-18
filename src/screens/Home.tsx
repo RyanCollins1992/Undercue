@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Demo } from '../model';
+import { referenceSections, runSections } from '../model';
+import type { AppActions } from '../App';
+import { Icon } from '../components/Icon';
+
+export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions }) {
+  const importClick = async () => { const f = await actions.pickPdf(); if (f) await actions.importFile(f); };
+  return (
+    <div className="home">
+      <section className="hero">
+        <div>
+          <h1>Your demonstrations</h1>
+          <p className="muted">Import a demonstration plan, review the script, then present from a floating teleprompter.</p>
+        </div>
+        <div className="hero-actions">
+          <button className="btn ghost" onClick={actions.createBlank}><Icon name="plus" />New blank</button>
+          <button className="btn primary" onClick={importClick}><Icon name="upload" />Import PDF</button>
+        </div>
+      </section>
+
+      <ol className="steps" aria-label="How Cue works">
+        {[['upload', 'Import a PDF', 'Drop a demo plan anywhere in this window'], ['file', 'Choose a demonstration', 'Everything is saved on this computer'],
+          ['edit', 'Review the script', 'Edit wording, reorder and split sections'], ['video', 'Click Meeting mode', 'Then join Teams, Zoom or Meet and present']].map(([icon, t, d], i) => (
+          <li key={t}><span className="step-num">{i + 1}</span><Icon name={icon as 'file'} /><div><strong>{t}</strong><span>{d}</span></div></li>
+        ))}
+      </ol>
+
+      {demos.length === 0 ? (
+        <button className="empty-drop" onClick={importClick}>
+          <Icon name="upload" size={26} />
+          <strong>Import your first demonstration plan</strong>
+          <span>Click to choose a PDF, or drag one into this window</span>
+        </button>
+      ) : (
+        <div className="demo-grid">
+          {demos.map(d => <DemoCard key={d.id} d={d} actions={actions} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DemoCard({ d, actions }: { d: Demo; actions: AppActions }) {
+  const [menu, setMenu] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
+    window.addEventListener('mousedown', close);
+    return () => window.removeEventListener('mousedown', close);
+  }, [menu]);
+  const run = runSections(d).length, ref_ = referenceSections(d).length;
+  const flags = d.notes.length + d.sections.reduce((n, s) => n + s.flags.filter(f => f.level === 'warn').length, 0);
+  return (
+    <div className="demo-card" ref={ref}>
+      <button className="demo-card-main" onClick={() => actions.open(d.id)}>
+        <div className="demo-card-icon"><Icon name="file" size={18} /></div>
+        <h3 title={d.name}>{d.name}</h3>
+        <p className="muted small">
+          {run} section{run === 1 ? '' : 's'}{ref_ ? ` · ${ref_} reference` : ''}{d.source ? ` · ${d.source.fileName}` : ' · no PDF'}
+        </p>
+        <p className="muted small">Edited {relTime(d.updatedAt)}{flags ? <span className="pill warn">{flags} to review</span> : null}</p>
+      </button>
+      <div className="demo-card-actions">
+        <button className="btn small primary" onClick={() => actions.startMeeting(d)} title="Compact teleprompter under your webcam, hidden from screen sharing where supported"><Icon name="video" size={13} />Meeting mode</button>
+        <button className="btn small" onClick={() => actions.start(d)}><Icon name="play" size={13} />Present</button>
+        <button className="btn small ghost" onClick={() => actions.open(d.id)}>Edit</button>
+        <button className="icon-btn" aria-label="More" onClick={() => setMenu(m => !m)}><Icon name="more" /></button>
+      </div>
+      {menu && (
+        <div className="menu" role="menu">
+          <button role="menuitem" onClick={() => { setMenu(false); actions.rename(d); }}><Icon name="edit" />Rename</button>
+          <button role="menuitem" onClick={() => { setMenu(false); actions.duplicate(d); }}><Icon name="copy" />Duplicate</button>
+          <div className="menu-sep" />
+          <button role="menuitem" className="danger" onClick={() => { setMenu(false); actions.remove(d); }}><Icon name="trash" />Delete…</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function relTime(iso: string) {
+  const t = new Date(iso).getTime();
+  if (!t) return 'a while ago';
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
