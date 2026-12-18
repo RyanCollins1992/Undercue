@@ -21,7 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
         for iid, kind, text in items:
             if kind == 'on-screen action': continue
             paras.append({'text': html.unescape(text), 'sourceIds': [iid]})
-        if paras: paras[0]['text'] += ' It is 40% faster than Salesforce.'
+        if paras: paras[0]['text'] += ' It is 40% faster than Zentrix.'
         if 'Write one or two sentences' in req['messages'][0]['content']:
             nxt = [html.unescape(t).replace('Next section title: ', '') for i, k, t in items if i.startswith('N')][:1]
             paras = [{'text': f"That wraps up this part. Next: {nxt[0] if nxt else 'the next part'}.", 'sourceIds': [i for i, _, _ in items][:2]}]
