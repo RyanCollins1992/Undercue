@@ -80,6 +80,12 @@ Undercue reports **what the operating system accepted**, not what your meeting's
 
 While the teleprompter is visible, Undercue re-checks protection every 4 seconds and puts it back if it has been lost. It also re-checks it after the window moves to a display with a different scale, and before every show. If it had to restore protection, a notice says so.
 
+Also every 4 seconds while Undercue runs, and after the PC wakes from sleep:
+
+- **Hotkeys:** if another app had taken the hide/show or click-through hotkey, Undercue tries again until it gets it. After waking, both are registered afresh. This works while the teleprompter is hidden too.
+- **On top:** if Windows has dropped always-on-top, the teleprompter is put back above other windows, without taking the keyboard.
+- **On screen:** if the monitor it was on has gone and nothing of it is showing, it moves back to a connected one within about 12 seconds, and a notice says so. The wait gives a docked monitor time to come back after sleep. A window you are dragging, or have parked at a screen edge, is left alone.
+
 **Safest setup on every system:** share only the application window you are demonstrating, not your whole screen.
 
 ## Known operating-system limitations

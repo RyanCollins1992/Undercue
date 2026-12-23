@@ -244,6 +244,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - Only if #20 fails: a small `WM_POWERBROADCAST`/`WM_DISPLAYCHANGE` subclass in a new `src-tauri/src/winmsg.rs`.
 - **Tests:** unit tests for `onScreen` and `placeRect` with mixed-scale monitors and a removed monitor. Rust test for hotkey re-registration state.
 - **Manual check:** checklist #16, #17, #20.
+- **Result:** two findings changed the design. The window library ignores a repeated always-on-top request, so `safety.rs` asks Windows directly (`SetWindowPos`). The hotkey plugin only knows its own list, so a missing hotkey is retried and both are registered afresh after waking. These checks run natively every 4 seconds, because the teleprompter page pauses while hidden. The page checks only that the window is on a connected monitor. No `winmsg.rs` was needed so far; real sleep (#20), a real unplug (#17) and two monitors at different scales (#16) still have to be tried.
 
 ### Stage 9 — Limit Rust commands per window (S–M) · `fix/command-scoping`
 - **Goal:** each window can call only the commands it needs, as SECURITY.md describes.

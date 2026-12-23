@@ -2,7 +2,7 @@
 import { getCurrentWindow, PhysicalPosition, PhysicalSize, availableMonitors, primaryMonitor, currentMonitor } from '@tauri-apps/api/window';
 import { invoke } from '@tauri-apps/api/core';
 import type { MeetingAnchor, Rect } from '../model';
-import { placeRect, type MonitorBox } from '../lib/placement';
+import { centreRect, isReachable, LOST_AFTER, placeRect, trackLost, type LostTrack, type MonitorBox } from '../lib/placement';
 import { isTauri } from '../lib/platform';
 
 export type CaptureStatus = 'excluded' | 'masked' | 'limited' | 'off' | 'failed' | 'unsupported' | 'pending';
@@ -36,15 +36,28 @@ export async function listMonitors(): Promise<MonitorInfo[]> {
   }));
 }
 
+/**
+ * Moves first, then resizes. Arriving on a monitor with another scale makes
+ * Windows rescale the window, so a size set before the move would be changed.
+ * Next to the boundary between two scales the resize itself can cross it, and
+ * the size is then set once more.
+ */
+async function moveThenResize(r: Rect) {
+  const w = win();
+  await w.setPosition(new PhysicalPosition(Math.round(r.x), Math.round(r.y)));
+  const size = new PhysicalSize(Math.round(r.w), Math.round(r.h));
+  const scale = await w.scaleFactor();
+  await w.setSize(size);
+  if ((await w.scaleFactor()) !== scale) await w.setSize(size);
+}
+
 export async function placeForMeeting(anchor: MeetingAnchor, monitor: string | undefined, size: { w: number; h: number }): Promise<Rect | null> {
   if (!isTauri()) return null;
   const mons = await listMonitors();
   const m = mons.find(x => x.name === monitor) ?? mons.find(x => x.primary) ?? mons[0];
   if (!m) return null;
   const r = placeRect(anchor, m, size);
-  const w = win();
-  await w.setSize(new PhysicalSize(r.w, r.h));
-  await w.setPosition(new PhysicalPosition(r.x, r.y));
+  await moveThenResize(r);
   return r;
 }
 
@@ -56,26 +69,37 @@ export async function currentMonitorName(): Promise<string | undefined> {
 
 /** Keeps a saved rectangle only if it is still visible on a connected monitor. */
 export async function onScreen(r: Rect): Promise<boolean> {
-  const mons = await availableMonitors();
-  return mons.some(m => {
-    const mx = m.position.x, my = m.position.y, mw = m.size.width, mh = m.size.height;
-    const ix = Math.max(0, Math.min(r.x + r.w, mx + mw) - Math.max(r.x, mx));
-    const iy = Math.max(0, Math.min(r.y + 40, my + mh) - Math.max(r.y, my)); // title strip must be reachable
-    return ix >= 80 && iy >= 20;
-  });
+  return isReachable(r, await listMonitors());
+}
+
+/**
+ * One check of whether the window is off every monitor (see trackLost). Pass the
+ * previous result, or 'now' to decide at once: it was just shown, so nobody is
+ * dragging it.
+ */
+export async function checkLost(last: LostTrack | null | 'now'): Promise<LostTrack | null> {
+  const rect = await currentRect();
+  if (!rect) return null;
+  return trackLost(last === 'now' ? { rect, checks: LOST_AFTER } : last, rect, await listMonitors());
+}
+
+/** Puts a lost window at its saved place, or in the middle of the main display. Returns whether it can be reached now. */
+export async function bringBack(saved: Rect | undefined, fallback: { w: number; h: number }): Promise<boolean> {
+  const place = saved ?? (await currentRect());
+  if (!place) return false;
+  await applyRect(place, fallback);
+  const now = await currentRect();
+  return !!now && onScreen(now);
 }
 
 export async function applyRect(r: Rect | undefined, fallback: { w: number; h: number }) {
   if (!isTauri()) return;
-  const w = win();
-  const scale = await w.scaleFactor();
-  if (r && (await onScreen(r))) {
-    await w.setSize(new PhysicalSize(Math.round(r.w), Math.round(r.h)));
-    await w.setPosition(new PhysicalPosition(Math.round(r.x), Math.round(r.y)));
-  } else {
-    await w.setSize(new PhysicalSize(Math.round(fallback.w * scale), Math.round(fallback.h * scale)));
-    if (r) await w.center(); // saved monitor disconnected → bring it back on screen
-  }
+  const mons = await listMonitors();
+  if (r && isReachable(r, mons)) return moveThenResize(r);
+  const main = mons.find(m => m.primary) ?? mons[0];
+  if (r && main) return moveThenResize(centreRect(main, fallback)); // saved monitor disconnected
+  const scale = await win().scaleFactor();
+  await win().setSize(new PhysicalSize(Math.round(fallback.w * scale), Math.round(fallback.h * scale)));
 }
 
 export async function resizeKeepingPosition(r: Rect | undefined, fallback: { w: number; h: number }) {

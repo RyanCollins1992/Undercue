@@ -9,12 +9,13 @@ import { isTauri } from '../lib/platform';
 import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
 import { onBlank, onSafety, prompterVisibility, safetyState, setClickThrough, type SafetyState } from '../lib/safety';
 import { listMics } from '../lib/voice/engine';
+import { isLost, type LostTrack } from '../lib/placement';
 import { Icon } from '../components/Icon';
 import { SectionView } from '../components/SectionView';
 import { useVoiceFollow } from './useVoiceFollow';
 import { SilenceMonitor } from '../lib/voice/silence';
 import {
-  applyRect, captureStatus, onScreen, closeWindow, currentMonitorName, currentRect, isVisible, listMonitors, onMoveOrResize,
+  applyRect, bringBack, captureStatus, checkLost, onScreen, closeWindow, currentMonitorName, currentRect, isVisible, listMonitors, onMoveOrResize,
   placeForMeeting, resizeKeepingPosition, setCaptureExclusion, setResizable, showWindow, startResize,
   type CaptureReport, type CaptureStatus, type MonitorInfo,
 } from './win';
@@ -164,6 +165,30 @@ export function Prompter() {
     }, 4000);
     return () => clearInterval(t);
   }, [ready, blank, applyCapture]);
+  // A monitor can be unplugged, or change scale during sleep, and leave the window
+  // where nobody can reach it. Always-on-top and the hotkeys are checked natively (safety.rs).
+  useEffect(() => {
+    if (!ready || blank) return;
+    let track: LostTrack | null | 'now' = 'now', busy = false, dead = false;
+    const check = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        track = await checkLost(track);
+        if (!isLost(track) || dead) return;
+        track = null;
+        const prefsNow = await store.loadPrefs(), p = prefsNow.prompter;
+        // Meeting Mode goes back under the webcam; otherwise the saved place, or the middle of the main display.
+        if (meetingRef.current) await restoreLayout(prefsNow, true);
+        const back = meetingRef.current ? await bringBack(undefined, MEETING)
+          : await bringBack(p.expanded ? p.expandedRect : p.compactRect, p.expanded ? EXPANDED : COMPACT);
+        if (back) setCapNote('The teleprompter was off screen and has been moved back.');
+      } catch { /* the next check tries again */ } finally { busy = false; }
+    };
+    check();
+    const t = setInterval(check, 4000);
+    return () => { dead = true; clearInterval(t); };
+  }, [ready, blank]);
   useEffect(() => { if (!capNote) return; const t = setTimeout(() => setCapNote(null), 8000); return () => clearTimeout(t); }, [capNote]);
 
   // ---------- persistence ----------

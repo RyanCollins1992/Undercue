@@ -28,7 +28,7 @@ Every direct dependency is listed below. Exact versions, including transitive on
 | serde, serde_json | 1.x | MIT / Apache-2.0 | JSON reading/writing | None |
 | ureq | 3.x (no default features: **no TLS**, JSON only) | MIT / Apache-2.0 | HTTP client for the optional AI assistant's local model connection | Plain HTTP to `127.0.0.1` only, enforced in `src/ai.rs`; cannot make HTTPS connections |
 | raw-window-handle | 0.6 | MIT / Apache-2.0 / Zlib | Gets the window handle for capture exclusion | None |
-| windows-sys (Windows only) | 0.61 | MIT / Apache-2.0 | `SetWindowDisplayAffinity` / `GetWindowDisplayAffinity`, plus window-handle checks (`IsWindow`, `GetAncestor`, `GetWindowThreadProcessId`, `GetCurrentProcessId`, `GetLastError`). Features: `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`, `Win32_System_Threading` | None |
+| windows-sys (Windows only) | 0.61 | MIT / Apache-2.0 | `SetWindowDisplayAffinity` / `GetWindowDisplayAffinity`, plus window-handle checks (`IsWindow`, `GetAncestor`, `GetWindowThreadProcessId`, `GetCurrentProcessId`, `GetLastError`), the foreground window (`GetForegroundWindow`, `SetForegroundWindow`) and always-on-top (`GetWindowLongPtrW`, `SetWindowPos`). Features: `Win32_Foundation`, `Win32_UI_WindowsAndMessaging`, `Win32_System_Threading` | None |
 
 Tauri pulls in about 330 transitive crates (e.g. `tao`, `wry`, `webview2-com`, `windows`). List them with `cargo tree --manifest-path src-tauri/Cargo.toml`, and check them for known vulnerabilities with `cargo install cargo-audit && cargo audit`.
 
