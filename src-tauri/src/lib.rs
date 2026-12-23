@@ -50,6 +50,7 @@ pub fn run() {
         .setup(|app| {
             #[cfg(desktop)]
             tray::create(app.handle())?;
+            safety::watch(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
