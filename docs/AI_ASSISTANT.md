@@ -12,7 +12,7 @@ It is **off by default**. Turn it on in **Settings → AI assistant**, then use 
 | Mode | How it works | Network |
 |---|---|---|
 | **Off** (default) | No AI features | None |
-| **Local model** | A free model on your own computer through [Ollama](https://ollama.com). Ollama installs without admin rights | Only to `127.0.0.1` on your machine. The HTTP client is built **without TLS** and with proxies disabled, so it cannot reach the internet |
+| **Local model** | A free model on your own computer through [Ollama](https://ollama.com). Ollama installs without admin rights | Only to `127.0.0.1` on your machine. Any other address is refused, redirects are refused, proxies are disabled, and the HTTP client is built **without TLS** |
 | **Copy prompt** | Undercue builds the prompt. You paste it into an AI tool your company approves, then paste the reply back. Undercue checks the reply the same way | None from Undercue |
 
 ### Setting up the local model (once)

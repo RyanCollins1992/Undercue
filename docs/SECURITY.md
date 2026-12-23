@@ -42,7 +42,7 @@ Tauri grants each window only the core and plugin permissions listed in `src-tau
 - **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
 - **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
 - **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Undercue's own teleprompter window.
-- **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, validated in Rust with a unit test), `ai_log` (local log, no text unless you opt in).
+- **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, and redirects are refused; both checked by Rust tests), `ai_log` (local log, no text unless you opt in).
 - **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `update_prefs`, `data_dir`, `set_capture_exclusion`.
 
 No file-system, shell, HTTP, opener, updater or clipboard plugins are included. The single-instance plugin has no JavaScript API and needs no capability.

@@ -4,8 +4,8 @@
 //! limited to the presenter's own computer:
 //!   * only `http://127.0.0.1`, `http://localhost` or `http://[::1]` endpoints
 //!     are accepted (Ollama, Foundry Local, LM Studio …),
-//!   * the HTTP client is built WITHOUT TLS support and with proxies disabled,
-//!     so it cannot reach a cloud service even if asked to,
+//!   * redirects are refused, proxies are disabled and the HTTP client is built
+//!     WITHOUT TLS support, so a reply cannot send it to another address,
 //!   * requests have size limits and timeouts; replies have a size limit,
 //!   * the webview never makes network calls itself (CSP unchanged).
 //!
@@ -79,9 +79,18 @@ fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .proxy(None) // never route local traffic through a proxy
+        .max_redirects(0) // never follow a reply that points to another address
         .http_status_as_error(false)
         .build()
         .into()
+}
+
+/// The address was checked to be on this computer; where a redirect points was not.
+fn refuse_redirect(status: u16) -> Result<(), String> {
+    if (300..400).contains(&status) {
+        return Err("The local AI server answered with a redirect, so the request was stopped. Check the address in Settings → AI assistant.".into());
+    }
+    Ok(())
 }
 
 fn friendly(base: &str, e: ureq::Error) -> String {
@@ -118,6 +127,7 @@ pub async fn ai_models(endpoint: String) -> Result<Vec<String>, String> {
             .call()
             .map_err(|e| friendly(&base, e))?;
         let status = resp.status().as_u16();
+        refuse_redirect(status)?;
         let body: Value = resp.body_mut().read_json().map_err(|e| e.to_string())?;
         if status >= 400 {
             return Err(api_error(&body, status));
@@ -166,6 +176,7 @@ pub async fn ai_chat(request: ChatRequest) -> Result<ChatResponse, String> {
             .send(&bytes[..])
             .map_err(|e| friendly(&base, e))?;
         let status = resp.status().as_u16();
+        refuse_redirect(status)?;
         let reply: Value = resp
             .body_mut()
             .with_config()
@@ -210,7 +221,69 @@ pub fn ai_log(app: AppHandle, entry: Value) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::local_base;
+    use super::{ai_chat, ai_models, local_base, ChatRequest};
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    /// A tiny HTTP server on this computer that gives every request the same
+    /// reply. Returns its address and how many requests it has had.
+    fn server(status: &'static str, headers: String, body: &'static str) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let hits = Arc::new(AtomicUsize::new(0));
+        let seen = hits.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                seen.fetch_add(1, Ordering::SeqCst);
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let (mut line, mut length) = (String::new(), 0);
+                while reader.read_line(&mut line).unwrap_or(0) > 2 {
+                    if let Some(v) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = v.trim().parse().unwrap();
+                    }
+                    line.clear();
+                }
+                let _ = reader.read_exact(&mut vec![0; length]);
+                let _ = write!(stream, "HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (address, hits)
+    }
+
+    const REPLY: &str = r#"{"data":[{"id":"phi4-mini"}],"choices":[{"message":{"content":"hello"}}]}"#;
+
+    fn chat(endpoint: String) -> ChatRequest {
+        serde_json::from_value(serde_json::json!({
+            "endpoint": endpoint, "model": "phi4-mini", "temperature": 0.2, "maxTokens": 100,
+            "messages": [{ "role": "user", "content": "my private script" }],
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_normal_local_model_still_works() {
+        let (address, hits) = server("200 OK", String::new(), REPLY);
+        assert_eq!(tauri::async_runtime::block_on(ai_models(address.clone())).unwrap(), ["phi4-mini"]);
+        assert_eq!(tauri::async_runtime::block_on(ai_chat(chat(address))).unwrap().content, "hello");
+        assert_eq!(hits.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_redirect_is_refused_and_never_followed() {
+        for status in ["301 Moved Permanently", "302 Found", "303 See Other", "307 Temporary Redirect", "308 Permanent Redirect"] {
+            let (elsewhere, elsewhere_hits) = server("200 OK", String::new(), REPLY);
+            let (local, local_hits) = server(status, format!("Location: {elsewhere}/v1/models\r\n"), "");
+            let models = tauri::async_runtime::block_on(ai_models(local.clone()));
+            let reply = tauri::async_runtime::block_on(ai_chat(chat(local))).map(|r| r.content);
+            assert_eq!(elsewhere_hits.load(Ordering::SeqCst), 0, "{status}: the other address was contacted");
+            assert_eq!(local_hits.load(Ordering::SeqCst), 2, "{status}");
+            assert!(models.unwrap_err().contains("redirect"), "{status}");
+            assert!(reply.unwrap_err().contains("redirect"), "{status}");
+        }
+    }
 
     #[test]
     fn only_loopback_http_endpoints_are_allowed() {
