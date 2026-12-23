@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Windows for every pull request (`.github/workflows/checks.yml`). The end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
+GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Windows for every pull request (`.github/workflows/checks.yml`). It also looks for high-severity vulnerabilities in the npm packages and for secrets in the whole Git history. The end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
 
 | Suite | Command | What it covers |
 |---|---|---|
