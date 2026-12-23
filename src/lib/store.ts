@@ -7,12 +7,14 @@ import { Demo, mergePrefs, Prefs, validateDemo } from '../model';
 import { isTauri } from './platform';
 import { serialQueue } from './queue';
 import { applyMergePatch } from './mergePatch';
+import { parseLibrary, type Library } from './library';
 
 /** Set when the native side has just repaired a damaged settings file. */
 export type PrefsNotice = 'restored' | 'reset';
 
 export interface Store {
-  listDemos(): Promise<Demo[]>;
+  /** Every script, and any that were just repaired or can't be opened. */
+  listDemos(): Promise<Library>;
   loadDemo(id: string): Promise<Demo>;
   saveDemo(d: Demo): Promise<void>;
   deleteDemo(id: string): Promise<void>;
@@ -40,10 +42,7 @@ function prefsReply(raw: unknown): Prefs {
 }
 
 const tauriStore: Store = {
-  listDemos: () => queued(async () => {
-    const raw = await invoke<unknown[]>('list_demos');
-    return raw.map(validateDemo).filter((d): d is Demo => !!d);
-  }),
+  listDemos: () => queued(async () => parseLibrary(await invoke('list_demos'))),
   loadDemo: (id) => queued(async () => {
     const d = validateDemo(await invoke('load_demo', { id }));
     if (!d) throw new Error('This script file is damaged.');
@@ -68,8 +67,9 @@ const pdfs = new Map<string, Uint8Array>();
 const LS = 'cue-dev-';
 const browserStore: Store = {
   async listDemos() {
-    return Object.keys(localStorage).filter(k => k.startsWith(LS + 'demo-'))
-      .map(k => validateDemo(JSON.parse(localStorage.getItem(k) || 'null'))).filter((d): d is Demo => !!d);
+    return parseLibrary({
+      demos: Object.keys(localStorage).filter(k => k.startsWith(LS + 'demo-')).map(k => JSON.parse(localStorage.getItem(k) || 'null')),
+    });
   },
   async loadDemo(id) {
     const d = validateDemo(JSON.parse(localStorage.getItem(LS + 'demo-' + id) || 'null'));
