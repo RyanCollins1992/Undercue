@@ -12,9 +12,13 @@
 //!   app has taken a hotkey).
 //! * Showing the window or switching click-through never keeps the keyboard
 //!   focus away from the meeting app (see `keeping_focus`).
+//! * Every few seconds, and after the PC wakes, `check` makes sure the hotkeys
+//!   are registered and the window is still on top. It runs here so it also works
+//!   while the teleprompter is hidden, when the hotkey matters most.
 
 use serde::Serialize;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -30,9 +34,16 @@ pub struct Safety {
 
 #[derive(Default)]
 struct Inner {
-    panic_key: Option<String>,
-    click_key: Option<String>,
+    panic_key: Hotkey,
+    click_key: Hotkey,
     click_through: bool,
+}
+
+/// A safety hotkey: the keys the user chose, and the keys registered now.
+#[derive(Default, Clone, Debug, PartialEq)]
+struct Hotkey {
+    wanted: Option<String>,
+    held: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -61,8 +72,8 @@ fn state_with(app: &AppHandle, visible: Option<bool>) -> SafetyState {
         open: w.is_some(),
         visible: w.is_some() && visible.unwrap_or_else(|| w.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false)),
         click_through: g.click_through,
-        panic_registered: g.panic_key.is_some(),
-        click_registered: g.click_key.is_some(),
+        panic_registered: g.panic_key.held.is_some(),
+        click_registered: g.click_key.held.is_some(),
         panic_error: None,
         click_error: None,
     }
@@ -106,7 +117,7 @@ mod focus {
         unsafe { GetForegroundWindow() as isize }
     }
 
-    fn handle(w: &tauri::WebviewWindow) -> isize {
+    pub fn handle(w: &tauri::WebviewWindow) -> isize {
         match w.window_handle().map(|h| h.as_raw()) {
             Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
             _ => 0,
@@ -135,11 +146,41 @@ mod focus {
     pub fn give_back_if_taken(_before: isize, _w: &tauri::WebviewWindow) {}
 }
 
+/// Always-on-top, asked of Windows directly. The window library remembers that it
+/// set this once and ignores further requests, so it can't put back a setting
+/// that Windows has dropped.
+#[cfg(windows)]
+mod topmost {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOPMOST,
+    };
+
+    pub fn is_set(w: &tauri::WebviewWindow) -> bool {
+        let h = super::focus::handle(w);
+        h != 0 && unsafe { GetWindowLongPtrW(h as HWND, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST != 0
+    }
+
+    /// Puts the window above the others without giving it the keyboard focus.
+    pub fn raise(w: &tauri::WebviewWindow) {
+        let h = super::focus::handle(w);
+        if h != 0 {
+            unsafe { SetWindowPos(h as HWND, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod topmost {
+    pub fn is_set(_w: &tauri::WebviewWindow) -> bool { true }
+    pub fn raise(w: &tauri::WebviewWindow) { let _ = w.set_always_on_top(true); }
+}
+
 fn set_click_through_inner(app: &AppHandle, enabled: bool) -> Result<bool, String> {
     let s = app.state::<Safety>();
     {
         let mut g = s.inner.lock().unwrap();
-        if enabled && g.click_key.is_none() {
+        if enabled && g.click_key.held.is_none() {
             return Err("Click-through needs its keyboard shortcut, so you can always switch it off. That shortcut is not available (another app may be using it).".into());
         }
         if let Some(w) = app.get_webview_window(PROMPTER) {
@@ -165,7 +206,7 @@ fn visibility(app: &AppHandle, action: &str) -> Result<bool, String> {
         let _ = w.emit_to(PROMPTER, "cue-blank", false);
         keeping_focus(&w, || -> Result<(), String> {
             w.show().map_err(|e| e.to_string())?;
-            let _ = w.set_always_on_top(true);
+            topmost::raise(&w);
             Ok(())
         })?;
     } else {
@@ -177,50 +218,144 @@ fn visibility(app: &AppHandle, action: &str) -> Result<bool, String> {
     Ok(show)
 }
 
-/// Register (or re-register) the two safety hotkeys. Returns what worked.
-#[tauri::command]
-pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String) -> SafetyState {
-    let gs = app.global_shortcut();
-    let s = app.state::<Safety>();
-    let (old_panic, old_click) = {
-        let mut g = s.inner.lock().unwrap();
-        (g.panic_key.take(), g.click_key.take())
-    };
-    for k in [old_panic, old_click].into_iter().flatten() {
-        let _ = gs.unregister(k.as_str());
-    }
+fn register_panic(app: &AppHandle, keys: &str) -> Result<(), String> {
+    app.global_shortcut()
+        .on_shortcut(keys, |app, _sc, ev| {
+            if ev.state() == ShortcutState::Pressed {
+                let _ = visibility(app, "toggle");
+            }
+        })
+        .map_err(|e| e.to_string())
+}
 
-    let panic_res = gs.on_shortcut(panic.as_str(), |app, _sc, ev| {
-        if ev.state() == ShortcutState::Pressed {
-            let _ = visibility(app, "toggle");
-        }
-    });
-    let click_res = if click_through == panic {
-        Err("Same keys as the hide/show shortcut".to_string())
-    } else {
-        gs.on_shortcut(click_through.as_str(), |app, _sc, ev| {
+fn register_click(app: &AppHandle, keys: &str) -> Result<(), String> {
+    app.global_shortcut()
+        .on_shortcut(keys, |app, _sc, ev| {
             if ev.state() == ShortcutState::Pressed {
                 let on = app.state::<Safety>().inner.lock().unwrap().click_through;
                 let _ = set_click_through_inner(app, !on);
             }
         })
         .map_err(|e| e.to_string())
-    };
+}
 
-    {
+/// What `refresh` did: None if nothing was needed.
+type Refreshed = Option<Result<(), String>>;
+
+/// Registers the hotkey if it isn't registered, or afresh after the PC woke up:
+/// Windows offers no way to ask whether a registration survived. Returns None if
+/// there was nothing to do.
+fn refresh(
+    key: &mut Hotkey,
+    woke: bool,
+    release: impl FnOnce(&str),
+    register: impl FnOnce(&str) -> Result<(), String>,
+) -> Refreshed {
+    let wanted = key.wanted.clone()?;
+    if key.held.is_some() && !woke {
+        return None;
+    }
+    if let Some(held) = key.held.take() {
+        release(&held);
+    }
+    let result = register(&wanted);
+    if result.is_ok() {
+        key.held = Some(wanted);
+    }
+    Some(result)
+}
+
+/// Runs `refresh` for both hotkeys. The lock is not held while registering,
+/// because that goes through the main thread's message handling.
+fn refresh_hotkeys(app: &AppHandle, woke: bool) -> (Refreshed, Refreshed) {
+    let s = app.state::<Safety>();
+    let (mut panic, mut click) = {
+        let g = s.inner.lock().unwrap();
+        (g.panic_key.clone(), g.click_key.clone())
+    };
+    let release = |k: &str| { let _ = app.global_shortcut().unregister(k); };
+    let panic_res = refresh(&mut panic, woke, release, |k| register_panic(app, k));
+    let click_res = refresh(&mut click, woke, release, |k| register_click(app, k));
+    let click_lost = click.held.is_none();
+    let must_turn_off = {
         let mut g = s.inner.lock().unwrap();
-        if panic_res.is_ok() { g.panic_key = Some(panic); }
-        if click_res.is_ok() { g.click_key = Some(click_through); }
-    }
+        g.panic_key = panic;
+        g.click_key = click;
+        click_lost && g.click_through
+    };
     // without its hotkey, click-through must not stay on
-    if click_res.is_err() {
-        let _ = set_click_through_inner(&app, false);
+    if must_turn_off {
+        let _ = set_click_through_inner(app, false);
     }
+    (panic_res, click_res)
+}
+
+/// Register (or re-register) the two safety hotkeys. Returns what worked.
+#[tauri::command]
+pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String) -> SafetyState {
+    let same = click_through == panic;
+    let old = {
+        let s = app.state::<Safety>();
+        let mut g = s.inner.lock().unwrap();
+        let old = [g.panic_key.held.take(), g.click_key.held.take()];
+        g.panic_key.wanted = Some(panic);
+        g.click_key.wanted = (!same).then_some(click_through);
+        old
+    };
+    for k in old.into_iter().flatten() {
+        let _ = app.global_shortcut().unregister(k.as_str());
+    }
+    let (panic_res, click_res) = refresh_hotkeys(&app, false);
     let mut st = state(&app);
-    st.panic_error = panic_res.err().map(|e| e.to_string());
-    st.click_error = click_res.err();
+    st.panic_error = panic_res.and_then(Result::err);
+    st.click_error = if same { Some("Same keys as the hide/show shortcut".into()) } else { click_res.and_then(Result::err) };
     let _ = app.emit(EVENT, st.clone());
     st
+}
+
+const CHECK_EVERY: Duration = Duration::from_secs(4);
+
+/// On Windows, the time between two checks includes any time the PC spent asleep.
+fn woke_up(gap: Duration) -> bool { gap >= CHECK_EVERY * 3 }
+
+/// Raise the teleprompter if Windows dropped always-on-top, and once after waking.
+/// Not otherwise: raising it every few seconds would cover other apps' menus.
+fn should_raise(visible: bool, topmost: bool, woke: bool) -> bool { visible && (woke || !topmost) }
+
+/// Checks the safety controls for as long as Undercue runs. The thread only
+/// keeps time; the check itself runs on the main thread, like the hotkeys.
+pub fn watch(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut last = Instant::now();
+        loop {
+            std::thread::sleep(CHECK_EVERY);
+            let now = Instant::now();
+            let woke = woke_up(now - last);
+            last = now;
+            let handle = app.clone();
+            if app.run_on_main_thread(move || check(&handle, woke)).is_err() {
+                return; // Undercue is closing
+            }
+        }
+    });
+}
+
+fn check(app: &AppHandle, woke: bool) {
+    let held = |app: &AppHandle| {
+        let st = state(app);
+        (st.panic_registered, st.click_registered)
+    };
+    let before = held(app);
+    refresh_hotkeys(app, woke);
+    if held(app) != before {
+        broadcast(app);
+    }
+    if let Some(w) = app.get_webview_window(PROMPTER) {
+        if should_raise(w.is_visible().unwrap_or(false), topmost::is_set(&w), woke) {
+            topmost::raise(&w);
+        }
+    }
 }
 
 /// Tray menu: hide the teleprompter if it is showing, show it if it is hidden.
@@ -257,7 +392,9 @@ pub fn on_prompter_closed(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::should_give_back;
+    use super::{refresh, should_give_back, should_raise, woke_up, Hotkey, CHECK_EVERY};
+    use std::cell::RefCell;
+    use std::time::Duration;
 
     const MEETING: isize = 100; // another program's window, e.g. Teams
     const MAIN: isize = 200; // Undercue's main window
@@ -281,5 +418,77 @@ mod tests {
         assert!(!should_give_back(MEETING, 0, 0, false));
         // Something else came to the front: not the teleprompter's doing.
         assert!(!should_give_back(MEETING, 400, PROMPTER, false));
+    }
+
+    /// Refreshes `key` against a fake Windows and returns what was asked of it.
+    fn run(key: &mut Hotkey, woke: bool, accept: bool) -> (Option<Result<(), String>>, Vec<String>) {
+        let calls = RefCell::new(Vec::new());
+        let result = refresh(
+            key,
+            woke,
+            |k| calls.borrow_mut().push(format!("release {k}")),
+            |k| {
+                calls.borrow_mut().push(format!("register {k}"));
+                if accept { Ok(()) } else { Err("taken".into()) }
+            },
+        );
+        (result, calls.into_inner())
+    }
+
+    fn hotkey(wanted: Option<&str>, held: Option<&str>) -> Hotkey {
+        Hotkey { wanted: wanted.map(Into::into), held: held.map(Into::into) }
+    }
+
+    #[test]
+    fn a_working_hotkey_is_left_alone() {
+        let mut k = hotkey(Some("H"), Some("H"));
+        assert_eq!(run(&mut k, false, true), (None, vec![]));
+        assert_eq!(k, hotkey(Some("H"), Some("H")));
+    }
+
+    #[test]
+    fn a_hotkey_another_app_had_taken_is_tried_again_until_it_works() {
+        let mut k = hotkey(Some("H"), None);
+        assert_eq!(run(&mut k, false, false), (Some(Err("taken".into())), vec!["register H".to_string()]));
+        assert_eq!(k.held, None);
+        assert_eq!(run(&mut k, false, true), (Some(Ok(())), vec!["register H".to_string()]));
+        assert_eq!(k.held.as_deref(), Some("H"));
+        assert_eq!(run(&mut k, false, true), (None, vec![]));
+    }
+
+    #[test]
+    fn after_waking_a_hotkey_is_released_and_registered_afresh() {
+        let mut k = hotkey(Some("H"), Some("H"));
+        assert_eq!(run(&mut k, true, true), (Some(Ok(())), vec!["release H".to_string(), "register H".to_string()]));
+        assert_eq!(k.held.as_deref(), Some("H"));
+        // Lost while asleep to another app: reported as not held, so it is retried.
+        assert_eq!(run(&mut k, true, false).0, Some(Err("taken".into())));
+        assert_eq!(k.held, None);
+        assert_eq!(k.wanted.as_deref(), Some("H"));
+    }
+
+    #[test]
+    fn a_hotkey_nobody_asked_for_is_never_registered() {
+        assert_eq!(run(&mut hotkey(None, None), false, true), (None, vec![]));
+        assert_eq!(run(&mut hotkey(None, None), true, true), (None, vec![]));
+    }
+
+    #[test]
+    fn a_long_gap_between_checks_means_the_pc_was_asleep() {
+        assert!(!woke_up(CHECK_EVERY));
+        assert!(!woke_up(CHECK_EVERY * 2)); // a busy moment
+        assert!(woke_up(CHECK_EVERY * 3));
+        assert!(woke_up(Duration::from_secs(8 * 3600)));
+    }
+
+    #[test]
+    fn raised_only_when_showing_and_no_longer_on_top_or_just_woken() {
+        assert!(should_raise(true, false, false));
+        assert!(should_raise(true, true, true));
+        // Already on top: raising it anyway would cover other apps' menus every few seconds.
+        assert!(!should_raise(true, true, false));
+        for (topmost, woke) in [(false, false), (false, true), (true, false), (true, true)] {
+            assert!(!should_raise(false, topmost, woke), "hidden by the presenter");
+        }
     }
 }

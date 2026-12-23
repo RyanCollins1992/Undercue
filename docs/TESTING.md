@@ -2,6 +2,8 @@
 
 ## Automated tests
 
+GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Windows for every pull request (`.github/workflows/checks.yml`). It also looks for high-severity vulnerabilities in the npm packages and for secrets in the whole Git history. The end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
+
 | Suite | Command | What it covers |
 |---|---|---|
 | PDF conversion (unit) | `npm test` | Four sample PDFs in `tests/fixtures` (regenerate with `python scripts/make-fixtures.py`): <br>• **3 sections**, prose style: intro/main/conclusion detection; script vs actions vs reminders vs transition; "Explain that…" rewording; TBC flag <br>• **7 sections**, same-size bold headings: adapts to 7; "Say:" labels; image flagged once; "Figure 1" reference kept <br>• **no headings**: falls back to one section per page and says so; repeated body lines are not mistaken for page headers <br>• **scanned** (image only): reports the unreadable page instead of inventing content <br>• heading parsing (durations, optional, trailing instructions), section-type rules <br>• **repeat imports** give identical structure |
@@ -15,11 +17,13 @@
 | AI end-to-end (real app + fake local server) | `tests/e2e/e2e_ai.py` | Request goes only to 127.0.0.1 with a JSON schema and a low temperature; invented claim flagged red and cleared by editing; applied only on approval; Undo; Discard; log has no text |
 | Meeting Mode (unit) | `npm test` | Smart prompts and keywords use only script words, in order (filler removed, long sentences cut at a pause, names and numbers kept); webcam placement on high-DPI, negative-coordinate and small monitors |
 | Voice-following benchmark | `npx vitest run tests/voice-bench.test.ts --silent=false` | Simulated presenters: clean read, 15% misheard + 8% dropped words, skipped sentence, aside then resume (reports Off script), interruption containing script words, repeated phrases, re-reading, jumping ahead; prints a table (final position, lag, words ahead of the speaker, backward jumps) |
-| Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Script ids cannot escape the data folder; the AI gateway accepts loopback http addresses only; saving replaces a file whole and leaves no temporary files, even when it fails; eight threads saving the same file at once leave one writer's complete content; the library skips folders with bad names |
+| Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Script ids cannot escape the data folder; the AI gateway accepts loopback http addresses only, and refuses a redirect without contacting the address it points to; saving replaces a file whole and leaves no temporary files, even when it fails; eight threads saving the same file at once leave one writer's complete content; the library skips folders with bad names |
 | Damaged scripts (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every script has a backup from its first save, and a damaged file never replaces it; a cut-short, empty, zero-filled or wrong-shaped file is copied aside and replaced by the backup; a file that disappeared comes back; without a good backup, or when the file can't be read, nothing is changed and the library reports it; a repair does not replace a damaged file until a copy of it is kept; a repair is reported once, and never undoes a save made at the same moment; a deleted script never comes back, even after a blocked delete |
 | Damaged scripts (unit) | `npm test` | The message names a restored script, does not claim a repair that failed, says where one that can't be opened is, and is shown once while the problem lasts |
 | Keyboard focus (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | After showing the teleprompter or switching click-through, the focus goes back only when the teleprompter took it from another program's window; never when the presenter was in Undercue, nothing changed, or another window came to the front |
 | Tray menu (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Each tray menu item runs its own action (hide/show, turn off click-through, open Undercue, quit); unknown or slightly different ids do nothing; ids and actions are unique and every action is offered; the two safety items come first and Quit is last |
+| Monitors and scaling (unit) | `npm test` | A fake desktop that rescales windows like Windows does: a saved place on a monitor with another scale keeps its size, both ways; Meeting Mode opens at the right size at 150%; an unplugged monitor sends the window to the main display; a window is brought back only after three checks in the same place with nothing showing, never while dragged, minimised, parked at a screen edge, or if its monitor returns in time; it always ends up on screen, even if no place was ever saved |
+| Safety checks (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | A working hotkey is left alone; one another app had taken is retried until it works; after waking, both are released and registered afresh; a long gap between checks counts as waking; the window is raised only if it is showing and has lost always-on-top or the PC just woke |
 | Capture-status decisions (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every combination of wanted/not wanted, current status and result: protection is applied again only when it is wanted and the status is "off" or "failed"; "Protected", "Masked", "Limited" and "Unsupported" are left alone; a notice is raised only when the status actually changed. On Windows, each display-affinity value maps to the right status and "Protected" carries no error code |
 | Settings changes (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | JSON merge patch matches every RFC 7396 example; two threads changing different settings 50 times each keep every last change; the previous settings are kept as a backup; a damaged file is copied aside and replaced by the backup, or by the defaults when there is none (including a file that is valid JSON but not an object); a missing file is not an error |
 | Settings changes (unit) | `npm test` | Only the settings that changed are sent; removed keys are sent as null and arrays whole; two windows changing settings at the same time keep both changes; one window's changes apply in order; nothing is written when nothing changed |
@@ -46,6 +50,16 @@ Windows 11 Pro 26H2 (build 26300), debug build of `feat/tray-fallback`. Test scr
 - **Tray (checklist #27, without Teams):** **Hide or show the teleprompter** hid and showed it; **Turn off click-through** cleared click-through turned on with Ctrl+Alt+T (the main window's bar agreed); **Open Undercue** restored a minimised main window and brought it to the front; **Quit Undercue** closed the app with exit code 0 and the icon left the tray. No tray action minimised the main window. The menu has the separator above Quit.
 - **Tray from the keyboard:** Win + B selected the hidden-icons arrow; Enter opened the hidden icons with Undercue selected; Enter opened its menu; Down and Enter chose **Hide or show the teleprompter**. Worked twice, both ways.
 - Not tested: any of this with Teams full-screen, and the remote view of a real screen share.
+
+## Results from the sleep and display test (Stage 8 build)
+
+Windows 11 Pro 26H2, debug build, two monitors at the same scale. The test moved Undercue's window with Windows calls and paused its process for 13 seconds to imitate sleep.
+
+- **Hotkey taken by another program:** Ctrl+Alt+H was picked up 3.9 seconds after the other program let go of it.
+- **Always-on-top removed:** put back after 1.5 seconds; the focus did not change.
+- **Moved off every screen:** back under the webcam after 8.5 seconds.
+- **Imitated sleep:** raised above another always-on-top window as soon as it resumed, and both hotkeys were registered.
+- Not tested: real sleep (#20), really unplugging a monitor (#17), monitors at different scales (#16, simulated in unit tests only), and whether 8–12 seconds is long enough for a docked monitor to come back.
 
 ## Results from the Meeting Mode session
 

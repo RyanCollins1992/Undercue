@@ -73,7 +73,7 @@ Click **Start teleprompter** (or **Present** on the library card).
 
 Undercue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
 
-The window can be dragged by its header and resized from the bottom-right corner, and it remembers its position and size separately for compact and expanded mode. If a saved position is on a monitor that is no longer connected, the window reappears on screen.
+The window can be dragged by its header and resized from the bottom-right corner, and it remembers its position and size separately for compact and expanded mode. If a saved position is on a monitor that is no longer connected, or the monitor is unplugged while you present, the window moves back to a connected screen.
 
 ### Default keyboard shortcuts
 
