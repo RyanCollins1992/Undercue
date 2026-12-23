@@ -2,6 +2,8 @@
 
 ## Automated tests
 
+GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Windows for every pull request (`.github/workflows/checks.yml`). The end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
+
 | Suite | Command | What it covers |
 |---|---|---|
 | PDF conversion (unit) | `npm test` | Four sample PDFs in `tests/fixtures` (regenerate with `python scripts/make-fixtures.py`): <br>• **3 sections**, prose style: intro/main/conclusion detection; script vs actions vs reminders vs transition; "Explain that…" rewording; TBC flag <br>• **7 sections**, same-size bold headings: adapts to 7; "Say:" labels; image flagged once; "Figure 1" reference kept <br>• **no headings**: falls back to one section per page and says so; repeated body lines are not mistaken for page headers <br>• **scanned** (image only): reports the unreadable page instead of inventing content <br>• heading parsing (durations, optional, trailing instructions), section-type rules <br>• **repeat imports** give identical structure |
