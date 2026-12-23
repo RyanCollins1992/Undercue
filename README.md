@@ -33,6 +33,7 @@ There is no signed release yet. For now you can build the installer yourself, ei
 | Check security, data and permissions (for IT) | [docs/SECURITY.md](docs/SECURITY.md) |
 | See every dependency | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | See what was tested | [docs/TESTING.md](docs/TESTING.md) |
+| Know the rules every change must follow | [docs/golden-rules.md](docs/golden-rules.md) |
 | See what is planned next | [docs/PLAN.md](docs/PLAN.md) |
 
 ## How it works
