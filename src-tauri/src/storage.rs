@@ -8,6 +8,8 @@
 //! prefs.json.bak             the previous settings, kept before each change
 //! prefs.damaged.json         a damaged settings file, kept for inspection
 //! demos/<id>/demo.json       presenter script + section structure
+//! demos/<id>/demo.json.bak   a recent good version of the script, kept at each save
+//! demos/<id>/demo.damaged.json  the last damaged script file, kept for inspection
 //! demos/<id>/source.pdf      original PDF exactly as imported (never modified)
 //! ```
 //!
@@ -44,6 +46,18 @@ fn write_lock() -> MutexGuard<'static, ()> {
 /// main window and the teleprompter are applied one after the other and
 /// neither is lost. Always taken before `WRITE_LOCK`, never after it.
 static PREFS_LOCK: Mutex<()> = Mutex::new(());
+
+/// Held while a script is saved, repaired or deleted, so a repair never undoes
+/// a save made at the same time. Always taken before `WRITE_LOCK`, never after it.
+static SCRIPTS_LOCK: Mutex<()> = Mutex::new(());
+
+/// Scripts repaired since the library was last listed. Either window can cause
+/// a repair by opening a script; the main window tells the user.
+static REPAIRED: Mutex<Vec<ScriptProblem>> = Mutex::new(Vec::new());
+
+const SCRIPT_FILE: &str = "demo.json";
+const SCRIPT_BACKUP: &str = "demo.json.bak";
+const SCRIPT_DAMAGED: &str = "demo.damaged.json";
 
 const PREFS_FILE: &str = "prefs.json";
 const PREFS_BACKUP: &str = "prefs.json.bak";
@@ -100,57 +114,213 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     result
 }
 
-/// Every readable `<id>/demo.json` under `dir`. Folders with an invalid id and
-/// files that are not valid JSON are skipped.
-fn read_demos(dir: &Path) -> Result<Vec<Value>, String> {
-    let mut out = Vec::new();
-    let entries = fs::read_dir(dir).map_err(|e| e.to_string())?;
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if valid_id(&name).is_err() {
-            continue;
-        }
-        let file = entry.path().join("demo.json");
-        if let Ok(text) = fs::read_to_string(&file) {
-            if let Ok(v) = serde_json::from_str::<Value>(&text) {
-                out.push(v);
-            }
-        }
-    }
-    Ok(out)
+/// Why a script could not be opened.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum ScriptError {
+    /// There is no script in this folder.
+    Missing,
+    /// The file is damaged and there is no good copy. It is left as it is.
+    Damaged,
+    /// The file could not be read (for example, locked by another program).
+    /// Not the same as damaged, so nothing is replaced.
+    Unreadable,
 }
 
+/// What happened when a script was opened from its backup.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Repair {
+    /// The good copy was put back.
+    Done,
+    /// The script opened, but the good copy could not be put back (disk full).
+    Failed,
+}
+
+/// A script the user should be told about. `kind` is "restored", "unrepaired",
+/// "damaged" or "unreadable"; the name is known only when the script opened.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+struct ScriptProblem {
+    id: String,
+    name: Option<String>,
+    kind: &'static str,
+}
+
+/// The script in `bytes`, if it is one the app can open. Missing sections count
+/// as damage: the app always saves them, and would otherwise show an empty script.
+fn parse_script(bytes: &[u8]) -> Option<Value> {
+    let v: Value = serde_json::from_slice(bytes).ok()?;
+    let ok = v["id"].as_str().is_some_and(|id| valid_id(id).is_ok()) && v["sections"].is_array();
+    ok.then_some(v)
+}
+
+/// What is on disk at a script's path or its backup's.
+enum ScriptFile {
+    Missing,
+    Unreadable,
+    Damaged(Vec<u8>),
+    Good(Value, Vec<u8>),
+}
+
+fn read_file(path: &Path) -> ScriptFile {
+    match fs::read(path) {
+        Ok(bytes) => match parse_script(&bytes) {
+            Some(script) => ScriptFile::Good(script, bytes),
+            None => ScriptFile::Damaged(bytes),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => ScriptFile::Missing,
+        Err(_) => ScriptFile::Unreadable,
+    }
+}
+
+/// Saves a script, keeping the version it replaces as demo.json.bak. A damaged
+/// file never replaces a good backup.
+fn save_script(dir: &Path, demo: &Value) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(demo).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_JSON_BYTES {
+        return Err("Script is too large to save".into());
+    }
+    let _guard = SCRIPTS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (file, backup) = (dir.join(SCRIPT_FILE), dir.join(SCRIPT_BACKUP));
+    // A copy that can't be written must not stop the new version being saved.
+    let _ = match read_file(&file) {
+        ScriptFile::Good(_, old) => atomic_write(&backup, &old),
+        ScriptFile::Damaged(old) => atomic_write(&dir.join(SCRIPT_DAMAGED), &old),
+        ScriptFile::Missing | ScriptFile::Unreadable => Ok(()),
+    };
+    atomic_write(&file, &bytes)?;
+    if matches!(read_file(&backup), ScriptFile::Missing | ScriptFile::Damaged(_)) {
+        let _ = atomic_write(&backup, &bytes);
+    }
+    Ok(())
+}
+
+/// Reads a script. If its file is damaged or gone, opens the last good copy and
+/// puts it back; the damaged file is kept as demo.damaged.json.
+fn read_script(dir: &Path) -> Result<(Value, Option<Repair>), ScriptError> {
+    let file = dir.join(SCRIPT_FILE);
+    if let ScriptFile::Good(script, _) = read_file(&file) {
+        return Ok((script, None));
+    }
+    // Look again under the lock: a save may just have replaced the file.
+    let _guard = SCRIPTS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let damaged = match read_file(&file) {
+        ScriptFile::Good(script, _) => return Ok((script, None)),
+        ScriptFile::Unreadable => return Err(ScriptError::Unreadable),
+        ScriptFile::Damaged(bytes) => Some(bytes),
+        ScriptFile::Missing => None,
+    };
+    let (script, good) = match read_file(&dir.join(SCRIPT_BACKUP)) {
+        ScriptFile::Good(script, bytes) => (script, bytes),
+        ScriptFile::Unreadable => return Err(ScriptError::Unreadable),
+        ScriptFile::Missing if damaged.is_none() => return Err(ScriptError::Missing),
+        ScriptFile::Missing | ScriptFile::Damaged(_) => return Err(ScriptError::Damaged),
+    };
+    // The damaged file is replaced only once a copy of it is safe.
+    let kept = damaged.map_or(Ok(()), |d| atomic_write(&dir.join(SCRIPT_DAMAGED), &d));
+    let repair = match kept.and_then(|()| atomic_write(&file, &good)) {
+        Ok(()) => Repair::Done,
+        Err(_) => Repair::Failed,
+    };
+    Ok((script, Some(repair)))
+}
+
+/// Deletes a script and its folder. The script itself goes last, so if another
+/// program is using one of the files, it stays in the library to delete again,
+/// and a backup is never left behind to bring it back.
+fn delete_script(dir: &Path) -> Result<(), String> {
+    let _scripts = SCRIPTS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = write_lock();
+    for name in [SCRIPT_BACKUP, SCRIPT_DAMAGED, "source.pdf", SCRIPT_FILE] {
+        match fs::remove_file(dir.join(name)) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(format!("Could not delete: {e}")),
+            _ => {}
+        }
+    }
+    if dir.exists() {
+        fs::remove_dir_all(dir).map_err(|e| format!("Could not delete: {e}"))?;
+    }
+    Ok(())
+}
+
+fn repaired(id: &str, script: &Value, repair: Repair) -> ScriptProblem {
+    let kind = match repair {
+        Repair::Done => "restored",
+        Repair::Failed => "unrepaired",
+    };
+    ScriptProblem { id: id.into(), name: script["name"].as_str().map(Into::into), kind }
+}
+
+/// Every script under `dir`, and every one that was repaired or could not be
+/// opened. Folders with an invalid id or without a script are skipped.
+fn read_library(dir: &Path) -> Result<(Vec<Value>, Vec<ScriptProblem>), String> {
+    let (mut scripts, mut problems) = (Vec::new(), Vec::new());
+    let entries = fs::read_dir(dir).map_err(|e| e.to_string())?;
+    for entry in entries.flatten() {
+        let id = entry.file_name().to_string_lossy().to_string();
+        if valid_id(&id).is_err() {
+            continue;
+        }
+        match read_script(&entry.path()) {
+            Ok((script, repair)) => {
+                problems.extend(repair.map(|r| repaired(&id, &script, r)));
+                scripts.push(script);
+            }
+            Err(ScriptError::Missing) => {}
+            Err(ScriptError::Damaged) => problems.push(ScriptProblem { id, name: None, kind: "damaged" }),
+            Err(ScriptError::Unreadable) => problems.push(ScriptProblem { id, name: None, kind: "unreadable" }),
+        }
+    }
+    Ok((scripts, problems))
+}
+
+/// The library, with the repairs made by opening scripts since the last call.
+fn list_in(dir: &Path, repairs: &Mutex<Vec<ScriptProblem>>) -> Result<Value, String> {
+    let (demos, mut problems) = read_library(dir)?;
+    for earlier in repairs.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..) {
+        if !problems.contains(&earlier) {
+            problems.push(earlier);
+        }
+    }
+    Ok(json!({ "demos": demos, "problems": problems }))
+}
+
+/// Opens one script, and notes a repair for the next `list_in`.
+fn load_in(dir: &Path, id: &str, repairs: &Mutex<Vec<ScriptProblem>>) -> Result<Value, String> {
+    match read_script(&dir.join(id)) {
+        Ok((script, repair)) => {
+            repairs.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(repair.map(|r| repaired(id, &script, r)));
+            Ok(script)
+        }
+        Err(ScriptError::Missing) => Err("Script not found".into()),
+        Err(ScriptError::Damaged) => Err("This script file is damaged and there is no good copy to put back".into()),
+        Err(ScriptError::Unreadable) => {
+            Err("This script file can't be read right now. Another program may be using it".into())
+        }
+    }
+}
+
+/// Returns `{ demos, problems }`, where `problems` lists the scripts that were
+/// repaired since the last call or can't be opened.
 #[tauri::command(async)]
-pub fn list_demos(app: AppHandle) -> Result<Vec<Value>, String> {
-    read_demos(&demos_dir(&app)?)
+pub fn list_demos(app: AppHandle) -> Result<Value, String> {
+    list_in(&demos_dir(&app)?, &REPAIRED)
 }
 
 #[tauri::command(async)]
 pub fn load_demo(app: AppHandle, id: String) -> Result<Value, String> {
-    let file = demo_dir(&app, &id)?.join("demo.json");
-    let text = fs::read_to_string(&file).map_err(|_| "Demonstration not found".to_string())?;
-    serde_json::from_str(&text).map_err(|e| format!("Demonstration file is damaged: {e}"))
+    valid_id(&id)?;
+    load_in(&demos_dir(&app)?, &id, &REPAIRED)
 }
 
 #[tauri::command(async)]
 pub fn save_demo(app: AppHandle, id: String, demo: Value) -> Result<(), String> {
     let dir = demo_dir(&app, &id)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let bytes = serde_json::to_vec_pretty(&demo).map_err(|e| e.to_string())?;
-    if bytes.len() > MAX_JSON_BYTES {
-        return Err("Script is too large to save".into());
-    }
-    atomic_write(&dir.join("demo.json"), &bytes)
+    save_script(&dir, &demo)
 }
 
 #[tauri::command(async)]
 pub fn delete_demo(app: AppHandle, id: String) -> Result<(), String> {
-    let dir = demo_dir(&app, &id)?;
-    let _guard = write_lock();
-    if dir.exists() {
-        fs::remove_dir_all(&dir).map_err(|e| format!("Could not delete: {e}"))?;
-    }
-    Ok(())
+    delete_script(&demo_dir(&app, &id)?)
 }
 
 /// Receives the PDF as a raw binary body (no JSON encoding), with the demo id
@@ -330,10 +500,13 @@ pub fn data_dir(app: AppHandle) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{atomic_write, merge_patch, read_demos, read_prefs, update_prefs_in, valid_id, PrefsNotice, Unreadable};
+    use super::{
+        atomic_write, delete_script, list_in, load_in, merge_patch, read_library, read_prefs, read_script, save_script,
+        update_prefs_in, valid_id, PrefsNotice, Repair, ScriptError, ScriptProblem, Unreadable,
+    };
     use serde_json::{json, Value};
     use std::fs;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     /// A fresh, empty folder under the system temp folder (no extra crates).
     fn temp_folder(name: &str) -> PathBuf {
@@ -505,23 +678,206 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    #[test]
-    fn read_demos_skips_bad_folders_and_files() {
-        let dir = temp_folder("read");
-        let good = dir.join("3f2b9c1e-7a1d-4c2e-9a77-0e0c1d2b3a4f");
-        fs::create_dir_all(&good).unwrap();
-        atomic_write(&good.join("demo.json"), br#"{"id":"3f2b9c1e-7a1d-4c2e-9a77-0e0c1d2b3a4f","name":"Toast"}"#).unwrap();
-        let broken = dir.join("aaaa-bbbb");
-        fs::create_dir_all(&broken).unwrap();
-        fs::write(broken.join("demo.json"), b"{ not json").unwrap();
-        let bad_name = dir.join("not valid!");
-        fs::create_dir_all(&bad_name).unwrap();
-        fs::write(bad_name.join("demo.json"), br#"{"name":"should be skipped"}"#).unwrap();
-        fs::create_dir_all(dir.join("empty-folder")).unwrap();
+    fn script(id: &str, name: &str) -> Value {
+        json!({ "id": id, "name": name, "sections": [{ "id": "s1", "script": name }] })
+    }
 
-        let demos = read_demos(&dir).unwrap();
-        assert_eq!(demos.len(), 1);
-        assert_eq!(demos[0]["name"], "Toast");
+    fn on_disk(dir: &Path, file: &str) -> Value {
+        serde_json::from_slice(&fs::read(dir.join(file)).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_script_has_a_backup_from_its_first_save() {
+        let dir = temp_folder("script-backup");
+        save_script(&dir, &script("aaaa", "one")).unwrap();
+        assert_eq!(on_disk(&dir, "demo.json.bak"), script("aaaa", "one"));
+        save_script(&dir, &script("aaaa", "two")).unwrap();
+        save_script(&dir, &script("aaaa", "three")).unwrap();
+        assert_eq!(on_disk(&dir, "demo.json"), script("aaaa", "three"));
+        assert_eq!(on_disk(&dir, "demo.json.bak"), script("aaaa", "two"));
+        assert!(leftover_tmp_files(&dir).is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn saving_over_a_damaged_script_keeps_the_good_backup() {
+        let dir = temp_folder("script-save-damaged");
+        save_script(&dir, &script("aaaa", "one")).unwrap();
+        fs::write(dir.join("demo.json"), b"{ not json").unwrap();
+        save_script(&dir, &script("aaaa", "two")).unwrap();
+        assert_eq!(on_disk(&dir, "demo.json"), script("aaaa", "two"));
+        assert_eq!(on_disk(&dir, "demo.json.bak"), script("aaaa", "one"));
+        assert_eq!(fs::read(dir.join("demo.damaged.json")).unwrap(), b"{ not json");
+        // A damaged backup is replaced at the next save.
+        fs::write(dir.join("demo.json"), b"").unwrap();
+        fs::write(dir.join("demo.json.bak"), b"").unwrap();
+        save_script(&dir, &script("aaaa", "three")).unwrap();
+        assert_eq!(on_disk(&dir, "demo.json.bak"), script("aaaa", "three"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_script_is_restored_and_the_damaged_file_kept() {
+        // Cut short, not text, empty, zero-filled after a power cut, and valid
+        // JSON that is not a script.
+        let damaged: [&[u8]; 7] =
+            [b"{ \"id\": \"aa", &[0xff, 0xfe, 0x00], b"", &[0; 64], b"[]", br#"{"id":"aaaa"}"#, br#"{"id":"../x","sections":[]}"#];
+        for bytes in damaged {
+            let dir = temp_folder("script-restore");
+            save_script(&dir, &script("aaaa", "good")).unwrap();
+            fs::write(dir.join("demo.json"), bytes).unwrap();
+            assert_eq!(read_script(&dir), Ok((script("aaaa", "good"), Some(Repair::Done))), "{bytes:?}");
+            assert_eq!(fs::read(dir.join("demo.damaged.json")).unwrap(), bytes);
+            // The repair is written back, so the next read is clean and silent.
+            assert_eq!(read_script(&dir), Ok((script("aaaa", "good"), None)));
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_script_file_that_disappeared_is_restored() {
+        let dir = temp_folder("script-gone");
+        save_script(&dir, &script("aaaa", "good")).unwrap();
+        fs::remove_file(dir.join("demo.json")).unwrap();
+        assert_eq!(read_script(&dir), Ok((script("aaaa", "good"), Some(Repair::Done))));
+        assert!(!dir.join("demo.damaged.json").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_script_without_a_good_backup_is_left_untouched() {
+        let dir = temp_folder("script-lost");
+        assert_eq!(read_script(&dir), Err(ScriptError::Missing));
+        fs::write(dir.join("demo.json"), b"{ not json").unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Damaged));
+        fs::write(dir.join("demo.json.bak"), b"also bad").unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Damaged));
+        assert_eq!(fs::read(dir.join("demo.json")).unwrap(), b"{ not json");
+        // The script is gone and its backup is damaged: still not silent.
+        fs::remove_file(dir.join("demo.json")).unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Damaged));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_read_is_not_called_damaged() {
+        let dir = temp_folder("script-backup-locked");
+        fs::create_dir(dir.join("demo.json.bak")).unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Unreadable));
+        fs::write(dir.join("demo.json"), b"{ not json").unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Unreadable));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_file_is_not_replaced_until_a_copy_is_kept() {
+        let dir = temp_folder("script-unrepaired");
+        save_script(&dir, &script("aaaa", "good")).unwrap();
+        fs::write(dir.join("demo.json"), b"{ not json").unwrap();
+        fs::create_dir(dir.join("demo.damaged.json")).unwrap(); // the copy can't be written
+        assert_eq!(read_script(&dir), Ok((script("aaaa", "good"), Some(Repair::Failed))));
+        assert_eq!(fs::read(dir.join("demo.json")).unwrap(), b"{ not json");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_repair_made_by_opening_a_script_is_reported_once() {
+        let dir = temp_folder("script-queue");
+        let repairs = std::sync::Mutex::new(Vec::new());
+        let damage = |id: &str| {
+            fs::create_dir_all(dir.join(id)).unwrap();
+            save_script(&dir.join(id), &script(id, "Toast")).unwrap();
+            fs::write(dir.join(id).join("demo.json"), b"").unwrap();
+        };
+        damage("aaaa");
+        assert_eq!(load_in(&dir, "aaaa", &repairs).unwrap(), script("aaaa", "Toast"));
+        let restored = json!({ "id": "aaaa", "name": "Toast", "kind": "restored" });
+        assert_eq!(list_in(&dir, &repairs).unwrap(), json!({ "demos": [script("aaaa", "Toast")], "problems": [restored] }));
+        assert_eq!(list_in(&dir, &repairs).unwrap()["problems"], json!([]));
+        // Seen both when opened and when listed: one message.
+        damage("bbbb");
+        fs::create_dir(dir.join("bbbb").join("demo.damaged.json")).unwrap();
+        load_in(&dir, "bbbb", &repairs).unwrap();
+        let problems = json!([{ "id": "bbbb", "name": "Toast", "kind": "unrepaired" }]);
+        assert_eq!(list_in(&dir, &repairs).unwrap()["problems"], problems);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_script_never_comes_back() {
+        let dir = temp_folder("script-delete");
+        let folder = dir.join("aaaa");
+        fs::create_dir_all(&folder).unwrap();
+        save_script(&folder, &script("aaaa", "Toast")).unwrap();
+        // A file in use stops the delete: here a folder in the PDF's place.
+        fs::create_dir(folder.join("source.pdf")).unwrap();
+        assert!(delete_script(&folder).is_err());
+        assert!(!folder.join("demo.json.bak").exists());
+        assert_eq!(read_library(&dir).unwrap(), (vec![script("aaaa", "Toast")], vec![]), "still listed, to delete again");
+        // A backup in use: nothing is deleted.
+        fs::remove_dir(folder.join("source.pdf")).unwrap();
+        fs::create_dir(folder.join("demo.json.bak")).unwrap();
+        assert!(delete_script(&folder).is_err());
+        assert!(folder.join("demo.json").exists());
+        fs::remove_dir(folder.join("demo.json.bak")).unwrap();
+        delete_script(&folder).unwrap();
+        assert!(!folder.exists());
+        delete_script(&folder).unwrap(); // already gone
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_script_that_cannot_be_read_is_not_treated_as_damaged() {
+        // A folder in the file's place fails to open, as a locked file does.
+        let dir = temp_folder("script-locked");
+        save_script(&dir, &script("aaaa", "good")).unwrap();
+        fs::remove_file(dir.join("demo.json")).unwrap();
+        fs::create_dir(dir.join("demo.json")).unwrap();
+        assert_eq!(read_script(&dir), Err(ScriptError::Unreadable));
+        assert!(!dir.join("demo.damaged.json").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_repair_never_undoes_a_save_made_at_the_same_time() {
+        for _ in 0..100 {
+            let dir = temp_folder("script-race");
+            save_script(&dir, &script("aaaa", "old")).unwrap();
+            fs::write(dir.join("demo.json"), b"{ not json").unwrap();
+            let start = std::sync::Barrier::new(2);
+            std::thread::scope(|s| {
+                s.spawn(|| { start.wait(); read_script(&dir).unwrap() });
+                s.spawn(|| { start.wait(); save_script(&dir, &script("aaaa", "new")).unwrap() });
+            });
+            assert_eq!(on_disk(&dir, "demo.json"), script("aaaa", "new"));
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_library_reports_every_script_it_repaired_or_could_not_open() {
+        let dir = temp_folder("library");
+        let folder = |id: &str| { let d = dir.join(id); fs::create_dir_all(&d).unwrap(); d };
+        save_script(&folder("good"), &script("good", "Toast")).unwrap();
+        save_script(&folder("restored"), &script("restored", "Book club")).unwrap();
+        fs::write(dir.join("restored").join("demo.json"), b"").unwrap();
+        fs::write(folder("lost").join("demo.json"), b"{ not json").unwrap();
+        fs::create_dir(folder("locked").join("demo.json")).unwrap();
+        // Not scripts: a folder with a bad name, and an import that has only saved its PDF.
+        fs::write(folder("not valid!").join("demo.json"), br#"{"name":"should be skipped"}"#).unwrap();
+        fs::write(folder("importing").join("source.pdf"), b"%PDF").unwrap();
+
+        let (demos, mut problems) = read_library(&dir).unwrap();
+        let mut names: Vec<_> = demos.iter().map(|d| d["name"].as_str().unwrap()).collect();
+        names.sort();
+        assert_eq!(names, ["Book club", "Toast"]);
+        problems.sort_by(|a, b| a.id.cmp(&b.id));
+        let problem = |id: &str, name: Option<&str>, kind| ScriptProblem { id: id.into(), name: name.map(Into::into), kind };
+        assert_eq!(problems, [
+            problem("locked", None, "unreadable"),
+            problem("lost", None, "damaged"),
+            problem("restored", Some("Book club"), "restored"),
+        ]);
         fs::remove_dir_all(&dir).unwrap();
     }
 

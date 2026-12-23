@@ -4,6 +4,7 @@ import { blankDemo, DEFAULT_PREFS, runSections, uid } from './model';
 import { store } from './lib/store';
 import { subscribe, send } from './lib/events';
 import { prefsNoticeText, updatePrefs } from './lib/prefs';
+import { onceUntilFixed, scriptProblemText } from './lib/library';
 import { closePrompter, openPrompter } from './lib/prompterWindow';
 import { NO_SAFETY, onSafety, prompterVisibility, registerSafetyShortcuts, safetyState, setClickThrough, type SafetyState } from './lib/safety';
 import { prettyAccel } from './lib/shortcuts';
@@ -48,11 +49,13 @@ function Shell() {
   const [safety, setSafety] = useState<SafetyState>(NO_SAFETY);
   const [prompterInfo, setPrompterInfo] = useState<{ demoId?: string; meeting?: boolean }>({});
 
+  const newProblems = useRef(onceUntilFixed());
   const refresh = useCallback(async () => {
-    const list = await store.listDemos();
+    const { demos: list, problems } = await store.listDemos();
     list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     setDemos(list);
-  }, []);
+    newProblems.current(problems).forEach(p => dlg.toast(scriptProblemText(p), 'error'));
+  }, [dlg]);
 
   useEffect(() => {
     // Tell the user once if a damaged settings file had to be repaired.
@@ -157,7 +160,8 @@ function Shell() {
         confirmLabel: 'Delete', danger: true,
       });
       if (!ok) return;
-      await store.deleteDemo(d.id);
+      try { await store.deleteDemo(d.id); }
+      catch (e) { dlg.toast(errMsg(e), 'error'); await refresh(); return; }
       await updatePrefs(p => { delete p.sessions[d.id]; });
       if (route.name === 'editor' && route.id === d.id) setRoute({ name: 'home' });
       await refresh();
@@ -195,7 +199,7 @@ function Shell() {
     <div className="app" onDragOver={e => { e.preventDefault(); if ([...e.dataTransfer.types].includes('Files')) setDragging(true); }}
       onDragLeave={e => { if (e.currentTarget === e.target) setDragging(false); }} onDrop={onDrop}>
       <header className="topbar">
-        <button className="brand" onClick={() => setRoute({ name: 'home' })} aria-label="Library">
+        <button className="brand" onClick={goHome} aria-label="Library">
           <span className="logo" aria-hidden="true"><span /></span>
           <span>Undercue</span>
         </button>
