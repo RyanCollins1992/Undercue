@@ -97,7 +97,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
       <div className="ai">
         <div className="ai-mode muted small">
           <Icon name="sparkle" size={13} />
-          {ai.mode === 'local' ? <>Local model <b>{ai.model}</b> on this computer. Your text does not leave it.</> : <>Copy-prompt mode. You paste the prompt into an AI tool your company approves.</>}
+          {ai.mode === 'local' ? <>Model: <b>{ai.model}</b>. Undercue sends your text only to the AI server on this computer, and refuses Ollama’s cloud models.</> : <>Copy-prompt mode. You paste the prompt into an AI tool your company approves.</>}
         </div>
 
         {(stage.k === 'choose' || stage.k === 'error') && (

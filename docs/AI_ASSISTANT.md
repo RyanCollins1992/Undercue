@@ -23,6 +23,12 @@ It is **off by default**. Turn it on in **Settings → AI assistant**, then use 
 
 Any OpenAI-compatible server on your own machine also works (Foundry Local, LM Studio). Enter its `http://127.0.0.1:<port>` address.
 
+### Ollama's cloud models are refused
+
+Ollama also offers [cloud models](https://docs.ollama.com/cloud), such as `gemma4:cloud`. They use the same address on your computer, but Ollama sends the text on to its own servers. Undercue recognises them by name, leaves them out of the model list and refuses to use them. Before it sends any text, it also asks Ollama where the chosen model runs, which catches a cloud model saved under another name. If the answer can't be read, nothing is sent.
+
+This relies on the model's name and on what Ollama reports. Undercue can't see what another program does with text it receives, so use only an AI server you trust. To turn off Ollama's cloud features completely, set `OLLAMA_NO_CLOUD=1` and restart Ollama ([Ollama FAQ](https://docs.ollama.com/faq)).
+
 ## How a suggestion is made and checked
 
 ```
@@ -60,6 +66,8 @@ With Ollama running and a model pulled:
 ```bash
 CUE_EVAL_URL=http://127.0.0.1:11434 CUE_EVAL_MODEL=phi4-mini npm run eval:ai
 ```
+
+Use a local model here too: this test talks to the server directly, without the cloud-model check.
 
 This runs the golden set: 5 normal cases, 2 attack cases and 1 benign control. It prints a table (valid output, attempts, invented terms, % key facts kept, leaked attack text, words per sentence, time, tokens) and saves `eval-results/<model>-<time>.json`. Re-run it whenever you change the prompt or model, and compare the files.
 

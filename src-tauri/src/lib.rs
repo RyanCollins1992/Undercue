@@ -24,6 +24,7 @@
 
 mod ai;
 mod capture;
+mod local_model;
 mod safety;
 mod storage;
 #[cfg(desktop)]

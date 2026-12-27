@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
+use crate::local_model::{is_cloud_name, runs_elsewhere, REFUSED};
+
 const MAX_REQUEST_BYTES: usize = 256 * 1024;
 const MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -117,7 +119,30 @@ fn api_error(body: &Value, status: u16) -> String {
     }
 }
 
+/// Asks Ollama where a model runs, before any text is sent to it. Other local
+/// AI servers don't have this address, so an answer that isn't a model's
+/// description is not an error. An answer that can't be read in full is.
+fn check_runs_here(base: &str, model: &str) -> Result<(), String> {
+    const UNKNOWN: &str = "Undercue could not check where this model runs, so none of your text was sent. Try again.";
+    let question = json!({ "model": model }).to_string();
+    let mut resp = agent(Duration::from_secs(6))
+        .post(&format!("{base}/api/show"))
+        .header("Content-Type", "application/json")
+        .send(question.as_bytes())
+        .map_err(|e| match e {
+            ureq::Error::Timeout(_) => UNKNOWN.into(),
+            e => friendly(base, e),
+        })?;
+    refuse_redirect(resp.status().as_u16())?;
+    let answer = resp.body_mut().read_to_vec().map_err(|_| UNKNOWN)?;
+    match serde_json::from_slice::<Value>(&answer) {
+        Ok(description) if runs_elsewhere(&description) => Err(REFUSED.into()),
+        _ => Ok(()),
+    }
+}
+
 /// Lists the models available at the local endpoint (OpenAI-compatible /v1/models).
+/// Ollama's cloud models are left out.
 #[tauri::command]
 pub async fn ai_models(endpoint: String) -> Result<Vec<String>, String> {
     let base = local_base(&endpoint)?;
@@ -137,6 +162,7 @@ pub async fn ai_models(endpoint: String) -> Result<Vec<String>, String> {
             .and_then(|d| d.as_array())
             .map(|a| a.iter().filter_map(|m| m.get("id").and_then(|i| i.as_str()).map(String::from)).collect())
             .unwrap_or_default();
+        ids.retain(|id| !is_cloud_name(id));
         ids.sort();
         Ok(ids)
     })
@@ -150,6 +176,9 @@ pub async fn ai_chat(request: ChatRequest) -> Result<ChatResponse, String> {
     let base = local_base(&request.endpoint)?;
     if request.model.trim().is_empty() || request.model.len() > 200 {
         return Err("Choose a model in Settings → AI assistant.".into());
+    }
+    if is_cloud_name(&request.model) {
+        return Err(REFUSED.into());
     }
     let mut body = json!({
         "model": request.model,
@@ -169,6 +198,7 @@ pub async fn ai_chat(request: ChatRequest) -> Result<ChatResponse, String> {
         return Err("This section is too long to send to the model in one go.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
+        check_runs_here(&base, &request.model)?;
         let started = Instant::now();
         let mut resp = agent(Duration::from_secs(180))
             .post(&format!("{base}/v1/chat/completions"))
@@ -268,7 +298,7 @@ mod tests {
         let (address, hits) = server("200 OK", String::new(), REPLY);
         assert_eq!(tauri::async_runtime::block_on(ai_models(address.clone())).unwrap(), ["phi4-mini"]);
         assert_eq!(tauri::async_runtime::block_on(ai_chat(chat(address))).unwrap().content, "hello");
-        assert_eq!(hits.load(Ordering::SeqCst), 2);
+        assert_eq!(hits.load(Ordering::SeqCst), 3, "the model list, where the model runs, and the chat");
     }
 
     #[test]
