@@ -2,7 +2,7 @@
 
 ## Automated tests
 
-GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Windows for every pull request (`.github/workflows/checks.yml`). It also looks for high-severity vulnerabilities in the npm packages and for secrets in the whole Git history. The end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
+GitHub runs the type check, `npm test`, the Rust lint, the Rust tests and the Windows end-to-end tests for every pull request (`.github/workflows/checks.yml`). It also looks for high-severity vulnerabilities in the npm packages and for secrets in the whole Git history. The Linux end-to-end tests, the AI evaluation and the checks on a real desktop are not part of it.
 
 | Suite | Command | What it covers |
 |---|---|---|
@@ -33,7 +33,8 @@ GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Wind
 | Settings changes (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | JSON merge patch matches every RFC 7396 example; two threads changing different settings 50 times each keep every last change; the previous settings are kept as a backup; a damaged file is copied aside and replaced by the backup, or by the defaults when there is none (including a file that is valid JSON but not an object); a missing file is not an error |
 | Settings changes (unit) | `npm test` | Only the settings that changed are sent; removed keys are sent as null and arrays whole; two windows changing settings at the same time keep both changes; one window's changes apply in order; nothing is written when nothing changed |
 | Storage order (unit) | `npm test` | Each window's file calls finish in the order they were made, one at a time, even when an earlier call is slower; a failed call doesn't block the next; separate windows don't wait for each other |
-| End-to-end (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
+| End-to-end on Windows (real app) | `npm run e2e:build`, then `npm run e2e` | Meeting Mode opens on the right script and Windows keeps the window out of screen capture; next section by button and hotkey, with the place saved; panic hide and return; click-through; hover hints; refused commands; a second copy leaves; closing the main window quits. Three Settings tick boxes are saved, and the screen capture one is acted on. PDF import and an edit. A settings file that gives another action the panic hotkey. 15 ways of sending data out, from both windows, to listeners on this PC: none may arrive |
+| End-to-end on Linux (real app) | see `tests/e2e/e2e.py` | Drives the compiled desktop app through WebDriver (Linux): import → files on disk → PDF stored byte-for-byte → edit auto-saves → teleprompter window opens → Next → progress saved → compact mode → app restart keeps the library → duplicate → delete with confirmation |
 
 ## Results on Windows 11 (first Windows build)
 
@@ -44,7 +45,7 @@ Windows 11 Pro 26H2 (build 26300), Node 24, Rust stable (MSVC), Visual Studio Bu
 - The debug app started and opened no network connections while idle.
 - Keyboard focus (before Stage 6): with a stand-in meeting window focused, the panic hotkey hid and showed the teleprompter and the stand-in kept the focus (3 of 4 runs; the other was disturbed by other activity on the PC). Windows' focus-theft protection prevented it here, but the window library shows windows in a way that can take focus when that protection doesn't apply, so Stage 6 hands the focus back. After Stage 6, Hide/Show from the main window worked through repeated rounds. Checklist #28 (holding Space to unmute in Teams) still needs a real meeting.
 - Meeting Mode (Stage 5 build): after more than 10 seconds of status checks, Windows reported the teleprompter's display affinity as `0x11` (`WDA_EXCLUDEFROMCAPTURE`), the privacy panel showed the "Protected" text with no error code, and no "protection dropped" notice appeared. `PrintWindow` returned a black image of the teleprompter and a screen grab of its area showed the windows behind it. This is what Windows applies to those capture methods, not a check of a meeting app's remote view.
-- Not yet run on Windows: the WebDriver end-to-end tests, and any real Teams, Zoom, Meet or Webex test. See the checklist in [PLAN.md](PLAN.md).
+- Not yet run on Windows: the Linux WebDriver tests (Windows now has its own, below), and any real Teams, Zoom, Meet or Webex test. See the checklist in [PLAN.md](PLAN.md).
 
 ## Results from the tray and safety test session (Stage 7 build)
 
@@ -96,6 +97,22 @@ A listener on the same PC recorded whether anything arrived from the real app (W
 - **Links that open other programs:** before, the main window's page opened Windows Calculator with a `calculator:` address. After, moving the page, a link and a new tab all failed to open it.
 - **Still working:** Meeting Mode and the normal teleprompter opened, closed and reopened with the right size and screen-capture setting; the safety hotkeys worked; the bundled speech model started; and Settings reached a stand-in AI server on this PC. Importing a text PDF and a scanned one (text recognition) worked, and `tauri dev` opened the library.
 - Not tested: other computers on a network or the internet, links to other programs from the teleprompter, other WebView2 versions, macOS and Linux.
+
+## End-to-end tests on Windows
+
+`npm run e2e:build` makes a test copy of Undercue and `npm run e2e` tests it in about half a minute. They need Node 22 or later and what a normal build needs, nothing else. GitHub runs them on every pull request.
+
+- **Your scripts are safe.** The test copy has its own data folder, which is emptied before and removed after each run. The tests refuse to start a build that is not the test copy, and stop if the app says it is using any other folder.
+- **Close Undercue first.** An open copy holds the hotkeys, and the tests stop and say so. If you stop a run with Ctrl+C, close the test copy yourself.
+- **Your mouse and keyboard are not used.** Buttons are clicked inside the page, and hotkeys are sent straight to Undercue's own window. So these tests don't show that Windows delivers a real key press. Windows of the test copy do appear on the screen. A check that your mouse can upset is repeated if you moved it or changed window.
+- **Remote control is for the tests only.** They start the app with a WebView2 debugging port open to this PC. Undercue itself never opens one.
+
+Results on Windows 11 Pro 26H2, Node 24, WebView2 159.0.4402.78:
+
+- **All 16 passed** with the tick-box and network fixes in.
+- **Before those fixes**, the tick-box and network tests failed, and the rest passed.
+- **Broken on purpose**, one at a time: script left on the page after panic hide, capture protection not set, second copy allowed, the teleprompter allowed to delete scripts, a hint that blinks. Each was caught.
+- Not tested here: speech, text recognition, the AI assistant, keeping the keyboard focus in another app, several monitors, sleep, installers, and a real screen share.
 
 ## Results from the Meeting Mode session
 

@@ -68,7 +68,7 @@ src/                 React + TypeScript UI
   screens/           library, editor, settings
   prompter/          floating teleprompter window
 src-tauri/           Rust: local storage commands, capture exclusion, app setup
-tests/               unit tests + sample PDFs (tests/fixtures) + end-to-end test (tests/e2e)
+tests/               unit tests + sample PDFs (tests/fixtures) + end-to-end tests of the real app (tests/e2e)
 scripts/             asset copy and speech-model checks, fixture generator
 docs/                user, build, security, dependency and testing documentation
 ```
