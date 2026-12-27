@@ -25,6 +25,7 @@
 mod ai;
 mod capture;
 mod local_model;
+mod navigation;
 mod safety;
 mod storage;
 #[cfg(desktop)]
@@ -45,6 +46,7 @@ pub fn run() {
     }));
 
     builder
+        .plugin(navigation::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(capture::CaptureWanted::default())
         .manage(safety::Safety::default())
@@ -75,6 +77,7 @@ pub fn run() {
             ai::ai_models,
             ai::ai_chat,
             ai::ai_log,
+            navigation::open_prompter,
         ])
         .on_permission_request(|webview, kind| {
             use tauri::webview::{PermissionKind, PermissionResponse};
@@ -103,8 +106,20 @@ pub fn run() {
                 _ => {}
             }
         })
-        .run(context())
+        .run(app_context())
         .expect("error while running Undercue");
+}
+
+/// While developing, pages come from Vite over the network, which the settings
+/// that keep windows offline would block.
+fn app_context() -> tauri::Context<tauri::Wry> {
+    let mut context = context();
+    if tauri::is_dev() {
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = None;
+        }
+    }
+    context
 }
 
 /// The app's configuration, including what each window may do (capabilities/).
@@ -132,7 +147,7 @@ mod tests {
 
     /// Every command, and which windows may call it. The teleprompter can read
     /// a script but never change, delete or list them, and never reaches the AI.
-    const ACCESS: [(&str, bool, bool); 20] = [
+    const ACCESS: [(&str, bool, bool); 21] = [
         // command, main window, teleprompter
         ("list_demos", true, false),
         ("load_demo", true, true),
@@ -154,6 +169,7 @@ mod tests {
         ("ai_models", true, false),
         ("ai_chat", true, false),
         ("ai_log", true, false),
+        ("open_prompter", true, false),
     ];
 
     fn request(command: &str) -> InvokeRequest {
@@ -213,6 +229,22 @@ mod tests {
         for command in ["plugin:window|start_dragging", "plugin:window|is_visible", "plugin:window|scale_factor"] {
             let reply = get_ipc_response(&window, request(command));
             assert!(reply.is_ok(), "{command}: {reply:?}");
+        }
+    }
+
+    #[test]
+    fn no_page_can_create_a_window() {
+        // A page could leave out the settings that keep a window off the network.
+        let app = mock_builder().build(super::context()).unwrap();
+        for label in ["main", "prompter"] {
+            let window = match tauri::Manager::get_webview_window(&app, label) {
+                Some(window) => window,
+                None => WebviewWindowBuilder::new(&app, label, WebviewUrl::default()).build().unwrap(),
+            };
+            for command in ["plugin:webview|create_webview_window", "plugin:webview|create_webview", "plugin:window|create"] {
+                let error = get_ipc_response(&window, request(command)).unwrap_err().to_string();
+                assert!(error.contains("not allowed"), "{label} {command}: {error}");
+            }
         }
     }
 
