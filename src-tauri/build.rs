@@ -22,6 +22,7 @@ const COMMANDS: &[&str] = &[
     "ai_models",
     "ai_chat",
     "ai_log",
+    "open_prompter",
 ];
 
 fn main() {

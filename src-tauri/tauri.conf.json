@@ -22,7 +22,28 @@
         "minHeight": 560,
         "center": true,
         "dragDropEnabled": false,
-        "backgroundColor": "#0d0e11"
+        "backgroundColor": "#0d0e11",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --host-resolver-rules=\"MAP * ~NOTFOUND\" --webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp --proxy-server=socks5://127.0.0.1:1 --proxy-bypass-list=<-loopback>"
+      },
+      {
+        "label": "prompter",
+        "create": false,
+        "title": "Undercue Teleprompter",
+        "url": "prompter.html",
+        "width": 480,
+        "height": 600,
+        "minWidth": 300,
+        "minHeight": 120,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "skipTaskbar": true,
+        "resizable": true,
+        "visible": false,
+        "focus": true,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --host-resolver-rules=\"MAP * ~NOTFOUND\" --webrtc-ip-handling-policy=disable_non_proxied_udp --force-webrtc-ip-handling-policy=disable_non_proxied_udp --proxy-server=socks5://127.0.0.1:1 --proxy-bypass-list=<-loopback>"
       }
     ],
     "security": {

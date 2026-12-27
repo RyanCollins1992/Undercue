@@ -6,7 +6,6 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-focus",
-    "core:webview:allow-create-webview-window",
     "core:window:allow-available-monitors",
     "core:window:allow-primary-monitor",
     "core:window:allow-show",
@@ -30,6 +29,7 @@
     "allow-safety-state",
     "allow-ai-models",
     "allow-ai-chat",
-    "allow-ai-log"
+    "allow-ai-log",
+    "allow-open-prompter"
   ]
 }

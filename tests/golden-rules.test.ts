@@ -33,6 +33,24 @@ const crates = cargoCrates(read('src-tauri/Cargo.toml'));
 const packages = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap(k => Object.keys(pkg[k] ?? {}));
 
 describe('rule 4: everything stays on this computer', () => {
+  it('both windows cut the built-in browser off from every network', () => {
+    // Each of these was seen to stop a real leak, or backs one up. See docs/TESTING.md.
+    const windows: { label: string; additionalBrowserArgs?: string }[] = JSON.parse(read('src-tauri/tauri.conf.json')).app.windows;
+    expect(windows.map(w => w.label)).toEqual(['main', 'prompter']);
+    for (const { label, additionalBrowserArgs: args } of windows) {
+      expect(args?.split(/ (?=--)/), label).toEqual([
+        // the window library's own defaults, which setting anything replaces
+        '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection', '--autoplay-policy=no-user-gesture-required',
+        '--host-resolver-rules="MAP * ~NOTFOUND"',
+        // the second is an older name for the first
+        '--webrtc-ip-handling-policy=disable_non_proxied_udp', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+        '--proxy-server=socks5://127.0.0.1:1', '--proxy-bypass-list=<-loopback>',
+      ]);
+    }
+    // Windows refuses to open the teleprompter if they differ.
+    expect(windows[1].additionalBrowserArgs).toBe(windows[0].additionalBrowserArgs);
+  });
+
   it('the content policy is exactly the one that keeps the windows offline', () => {
     // Changing this on purpose? It needs the owner's approval, and docs/SECURITY.md must match.
     expect(JSON.parse(read('src-tauri/tauri.conf.json')).app.security.csp).toEqual({
