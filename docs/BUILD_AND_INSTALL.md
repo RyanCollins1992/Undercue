@@ -51,7 +51,12 @@ The installer is **not code-signed**, so Windows SmartScreen may warn about an u
    ```
 2. **Pinned dependencies.** `package-lock.json` and `src-tauri/Cargo.lock` pin every dependency version and its integrity hash. `npm ci` and `cargo --locked` refuse to build if anything differs. The speech model, downloaded or supplied with `CUE_VOSK_MODEL_FILE`, is checked against `scripts/vosk-model.sha256`, which is committed in the repository. A model left over from an earlier build is reused only if its checksum stamp still matches.
 3. **Source review.** All application logic is in `src/` (TypeScript) and `src-tauri/src/` (about 900 lines of Rust). There is no obfuscated or minified first-party code in the repository.
-4. **Network check (optional).** While Undercue is running, `Get-NetTCPConnection -OwningProcess (Get-Process undercue).Id` should show no connections. See [SECURITY.md](SECURITY.md).
+4. **Network check (optional).** While Undercue is running with the AI assistant off, this should list no connections. It includes the built-in browser (WebView2) processes that Undercue starts:
+   ```powershell
+   $ids = @((Get-Process undercue).Id) + (Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -like '*undercue*').ProcessId
+   Get-NetTCPConnection -OwningProcess $ids -ErrorAction SilentlyContinue
+   ```
+   See [SECURITY.md](SECURITY.md).
 
 Builds are not bit-for-bit reproducible across machines (compiler paths and timestamps differ), so verify checksums against the build you or IT produced.
 

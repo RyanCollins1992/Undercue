@@ -18,27 +18,9 @@ export async function openPrompter(demoId: string, meeting = false): Promise<voi
     await invoke('prompter_visibility', { action: 'show' });
     return;
   }
-  const w = new WebviewWindow('prompter', {
-    url: `prompter.html?${query}`,
-    title: 'Undercue Teleprompter',
-    width: 480,
-    height: 600,
-    minWidth: 300,
-    minHeight: 120,
-    alwaysOnTop: true,
-    decorations: false,
-    transparent: true,
-    shadow: false,
-    skipTaskbar: true,
-    resizable: true,
-    visible: false,      // the prompter restores its saved position, then shows itself
-    focus: true,
-    dragDropEnabled: false,
-  });
-  await new Promise<void>((resolve, reject) => {
-    w.once('tauri://created', () => resolve());
-    w.once('tauri://error', e => reject(new Error(String(e.payload))));
-  });
+  // Created natively from tauri.conf.json, hidden: the teleprompter restores its
+  // saved position, then shows itself.
+  await invoke('open_prompter', { id: demoId, meeting });
 }
 
 export async function closePrompter() {

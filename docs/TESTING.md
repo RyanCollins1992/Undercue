@@ -28,6 +28,7 @@ GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Wind
 | Monitors and scaling (unit) | `npm test` | A fake desktop that rescales windows like Windows does: a saved place on a monitor with another scale keeps its size, both ways; Meeting Mode opens at the right size at 150%; an unplugged monitor sends the window to the main display; a window is brought back only after three checks in the same place with nothing showing, never while dragged, minimised, parked at a screen edge, or if its monitor returns in time; it always ends up on screen, even if no place was ever saved |
 | Hover hints (unit) | `npm test` | Every button that is only an icon has a name and an explanation; buttons with an icon and words have a hint, except menu and list entries; the teleprompter never uses the browser's own hints; a hint stays inside the window, going above the control when there is no room below |
 | Settings controls | `npm test` | No tick box or list in Settings or the teleprompter's panels reads its new value after the change has been handed over for saving, which would save the old one |
+| Windows stay offline | `npm test` and `cargo test --manifest-path src-tauri/Cargo.toml` | Both windows have the settings that cut the built-in browser off from every network, and the same ones; a window may move only to Undercue's own pages; no page can create a window; the teleprompter opens only on a valid script id |
 | Safety checks (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | A working hotkey is left alone; one another app had taken is retried until it works; after waking, both are released and registered afresh; a long gap between checks counts as waking; the window is raised only if it is showing and has lost always-on-top or the PC just woke; the teleprompter's own hotkeys never include the keys of a safety hotkey (even one another app has taken, or written another way), a repeat, or a key without Ctrl, Alt or Win |
 | Capture-status decisions (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every combination of wanted/not wanted, current status and result: protection is applied again only when it is wanted and the status is "off" or "failed"; "Protected", "Masked", "Limited" and "Unsupported" are left alone; a notice is raised only when the status actually changed. On Windows, each display-affinity value maps to the right status and "Protected" carries no error code |
 | Settings changes (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | JSON merge patch matches every RFC 7396 example; two threads changing different settings 50 times each keep every last change; the previous settings are kept as a backup; a damaged file is copied aside and replaced by the backup, or by the defaults when there is none (including a file that is valid JSON but not an object); a missing file is not an error |
@@ -94,6 +95,17 @@ Before the fix, the tick boxes tried in Settings kept their old value. Afterward
 - **Teleprompter panels:** the tick boxes in Meeting layout and Display settings changed and could be changed back.
 - **AI model name:** typing a name quickly kept every letter and saved it. With a stand-in AI server, Check chose an installed model, picking another from the list was saved, and the box still showed the saved model after the server had gone.
 - Not tested: a real AI model.
+
+## Results from the network test
+
+A listener on the same PC recorded whether anything arrived from the real app (WebView2 159.0.4402.78), started with its own empty data folder. Each window tried: fetch, image, beacon, WebSocket, prefetch and preconnect, WebRTC over UDP and over TCP, link ping, `window.open`, a new-tab link, moving a blank window, a form, a download link, and moving the page itself. The main window also tried to create a window at a web address. The finished build was tested three times, with the listener at `localhost`, `127.0.0.1` and `[::1]`.
+
+- **Before:** moving the page, download links, creating a window, WebRTC (UDP and TCP) and, in the teleprompter, preconnect all reached the listener. The rest were blocked.
+- **Refusing the move alone** kept the page in place, but the request had already been sent. A `webrtc` rule in the content policy did nothing.
+- **After:** nothing reached the listener by any of these routes, and both windows stayed on Undercue's pages.
+- **Links that open other programs:** before, the main window's page opened Windows Calculator with a `calculator:` address. After, moving the page, a link and a new tab all failed to open it.
+- **Still working:** Meeting Mode and the normal teleprompter opened, closed and reopened with the right size and screen-capture setting; the safety hotkeys worked; the bundled speech model started; and Settings reached a stand-in AI server on this PC. Importing a text PDF and a scanned one (text recognition) worked, and `tauri dev` opened the library.
+- Not tested: other computers on a network or the internet, links to other programs from the teleprompter, other WebView2 versions, macOS and Linux.
 
 ## Results from the Meeting Mode session
 
