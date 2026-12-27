@@ -27,6 +27,7 @@ GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Wind
 | Tray menu (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Each tray menu item runs its own action (hide/show, turn off click-through, open Undercue, quit); unknown or slightly different ids do nothing; ids and actions are unique and every action is offered; the two safety items come first and Quit is last |
 | Monitors and scaling (unit) | `npm test` | A fake desktop that rescales windows like Windows does: a saved place on a monitor with another scale keeps its size, both ways; Meeting Mode opens at the right size at 150%; an unplugged monitor sends the window to the main display; a window is brought back only after three checks in the same place with nothing showing, never while dragged, minimised, parked at a screen edge, or if its monitor returns in time; it always ends up on screen, even if no place was ever saved |
 | Hover hints (unit) | `npm test` | Every button that is only an icon has a name and an explanation; buttons with an icon and words have a hint, except menu and list entries; the teleprompter never uses the browser's own hints; a hint stays inside the window, going above the control when there is no room below |
+| Settings controls | `npm test` | No tick box or list in Settings or the teleprompter's panels reads its new value after the change has been handed over for saving, which would save the old one |
 | Windows stay offline | `npm test` and `cargo test --manifest-path src-tauri/Cargo.toml` | Both windows have the settings that cut the built-in browser off from every network, and the same ones; a window may move only to Undercue's own pages; no page can create a window; the teleprompter opens only on a valid script id |
 | Safety checks (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | A working hotkey is left alone; one another app had taken is retried until it works; after waking, both are released and registered afresh; a long gap between checks counts as waking; the window is raised only if it is showing and has lost always-on-top or the PC just woke; the teleprompter's own hotkeys never include the keys of a safety hotkey (even one another app has taken, or written another way), a repeat, or a key without Ctrl, Alt or Win |
 | Capture-status decisions (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every combination of wanted/not wanted, current status and result: protection is applied again only when it is wanted and the status is "off" or "failed"; "Protected", "Masked", "Limited" and "Unsupported" are left alone; a notice is raised only when the status actually changed. On Windows, each display-affinity value maps to the right status and "Protected" carries no error code |
@@ -85,6 +86,15 @@ The real app was run with its own empty data folder, and the mouse was imitated 
 - **Staying put:** a hint on the progress bar stays steady while the timer runs, and goes away after 10 seconds.
 - **Panic hide:** the hint was removed with the script.
 - Not tested: the icons in the AI assistant window, keyboard focus, and whether the hint is left out of a real screen share.
+
+## Results from the tick-box fix
+
+Before the fix, the tick boxes tried in Settings kept their old value. Afterwards, in the real app with its own empty data folder and clicks made inside the page:
+
+- **Settings:** each tick box changed, stayed changed and could be changed back. Turning "Hide the teleprompter from screen capture" off and on switched Windows' setting on the teleprompter window off and on. Turning hotkeys for other apps off and on released the next-section hotkey and took it back.
+- **Teleprompter panels:** the tick boxes in Meeting layout and Display settings changed and could be changed back.
+- **AI model name:** typing a name quickly kept every letter and saved it. With a stand-in AI server, Check chose an installed model, picking another from the list was saved, and the box still showed the saved model after the server had gone.
+- Not tested: a real AI model.
 
 ## Results from the network test
 
