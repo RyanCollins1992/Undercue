@@ -68,6 +68,7 @@ pub fn run() {
             capture::set_capture_exclusion,
             capture::capture_status,
             safety::set_safety_shortcuts,
+            safety::set_prompter_shortcuts,
             safety::prompter_visibility,
             safety::set_click_through,
             safety::safety_state,
@@ -131,7 +132,7 @@ mod tests {
 
     /// Every command, and which windows may call it. The teleprompter can read
     /// a script but never change, delete or list them, and never reaches the AI.
-    const ACCESS: [(&str, bool, bool); 19] = [
+    const ACCESS: [(&str, bool, bool); 20] = [
         // command, main window, teleprompter
         ("list_demos", true, false),
         ("load_demo", true, true),
@@ -146,6 +147,7 @@ mod tests {
         ("set_capture_exclusion", false, true),
         ("capture_status", false, true),
         ("set_safety_shortcuts", true, false),
+        ("set_prompter_shortcuts", false, true),
         ("prompter_visibility", true, true),
         ("set_click_through", true, true),
         ("safety_state", true, true),
@@ -198,6 +200,8 @@ mod tests {
             "plugin:tray|remove_by_id",
             "plugin:tray|set_visible",
             "plugin:menu|new",
+            "plugin:global-shortcut|register",
+            "plugin:global-shortcut|unregister",
             "plugin:global-shortcut|unregister_all",
             "plugin:window|hide",
             "plugin:window|destroy",

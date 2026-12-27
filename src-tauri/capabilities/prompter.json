@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "prompter-window",
-  "description": "Floating teleprompter: window management, the user's configured global hotkeys, reading a script, and settings. It can't change, delete or list scripts, or reach the AI. Hide/show and click-through go through the app's own native commands (safety.rs).",
+  "description": "Floating teleprompter: window management, reading a script, and settings. Its hotkeys are registered natively (safety.rs). It can't change, delete or list scripts, or reach the AI. Hide/show and click-through go through the app's own native commands (safety.rs).",
   "windows": [
     "prompter"
   ],
@@ -25,8 +25,6 @@
     "core:window:allow-outer-size",
     "core:window:allow-scale-factor",
     "core:window:allow-is-visible",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister",
     "allow-load-demo",
     "allow-load-prefs",
     "allow-update-prefs",
@@ -34,6 +32,7 @@
     "allow-capture-status",
     "allow-prompter-visibility",
     "allow-set-click-through",
-    "allow-safety-state"
+    "allow-safety-state",
+    "allow-set-prompter-shortcuts"
   ]
 }

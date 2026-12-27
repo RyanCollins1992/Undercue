@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "set_capture_exclusion",
     "capture_status",
     "set_safety_shortcuts",
+    "set_prompter_shortcuts",
     "prompter_visibility",
     "set_click_through",
     "safety_state",

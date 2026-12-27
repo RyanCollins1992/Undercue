@@ -40,13 +40,12 @@ describe('teleprompter permissions', () => {
   it('uses built-in functions only where this test looks for them', () => {
     const modules = new Set([...files.values()].flat().filter(i => i.startsWith('@tauri-apps/')));
     expect([...modules].sort()).toEqual([
-      '@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/api/window', '@tauri-apps/plugin-global-shortcut',
+      '@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/api/window',
     ]);
     expect(importing('@tauri-apps/api/window')).toEqual(['src/prompter/win.ts']);
     expect(names('@tauri-apps/api/window')).toEqual([
       'getCurrentWindow', 'PhysicalPosition', 'PhysicalSize', 'availableMonitors', 'primaryMonitor', 'currentMonitor',
     ]);
-    expect(importing('@tauri-apps/plugin-global-shortcut')).toEqual(['src/prompter/Prompter.tsx']);
     for (const file of files.keys()) expect(read(file), file).not.toMatch(/['"`]plugin:/);
     // The window is only ever used as win().name( or, after const w = win(), as w.name(.
     // Passing w to another function would not be noticed.
@@ -66,13 +65,11 @@ describe('teleprompter permissions', () => {
     expect(read('src/prompter/Prompter.tsx')).toContain('data-tauri-drag-region');
   });
 
-  it('grants no other built-in functions than events and single hotkeys', () => {
+  it('grants no other built-in functions than events, and no hotkeys', () => {
     const rest = granted.filter(p => p.includes(':') && !p.startsWith('core:window:'));
     expect(rest.sort()).toEqual([
       'core:event:allow-emit', 'core:event:allow-listen', 'core:event:allow-unlisten',
-      'global-shortcut:allow-register', 'global-shortcut:allow-unregister',
     ]);
     expect(new Set(names('@tauri-apps/api/event'))).toEqual(new Set(['emit', 'listen', 'type UnlistenFn']));
-    expect(names('@tauri-apps/plugin-global-shortcut')).toEqual(['register', 'unregister']);
   });
 });

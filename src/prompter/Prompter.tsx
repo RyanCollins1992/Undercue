@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { register, unregister } from '@tauri-apps/plugin-global-shortcut';
 import type { Demo, Density, DisplayMode, MeetingAnchor, Prefs, Session, Shortcuts } from '../model';
 import { DEFAULT_PREFS, referenceSections, runSections } from '../model';
 import { store } from '../lib/store';
@@ -8,7 +7,7 @@ import { updatePrefs } from '../lib/prefs';
 import { isTauri } from '../lib/platform';
 import { hint, iconHint } from '../lib/hints';
 import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
-import { onBlank, onSafety, prompterVisibility, safetyState, setClickThrough, type SafetyState } from '../lib/safety';
+import { onBlank, onPrompterShortcut, onPrompterShortcutsFailed, onSafety, prompterVisibility, safetyState, setClickThrough, setPrompterShortcuts, type SafetyState } from '../lib/safety';
 import { listMics } from '../lib/voice/engine';
 import { isLost, type LostTrack } from '../lib/placement';
 import { Icon } from '../components/Icon';
@@ -321,26 +320,16 @@ export function Prompter() {
   const sc = prefs.shortcuts;
   const scKey = JSON.stringify(sc) + pp.globalShortcuts + ready;
   useEffect(() => {
-    if (!ready || !isTauri() || !pp.globalShortcuts) { setShortcutIssue(null); return; }
+    if (!ready) return;
+    // Registered natively, like hide/show and click-through (see lib/safety.ts), so
+    // this page can never release a safety hotkey. Each press comes back as an event.
+    const own = (Object.entries(sc) as [keyof Shortcuts, string][]).filter(([k]) => !NATIVE_SHORTCUTS.includes(k));
+    const showFailed = (keys: string[]) => setShortcutIssue(keys.length ? `Not available (in use by another app or another Undercue shortcut): ${keys.map(prettyAccel).join(', ')}` : null);
     let cancelled = false;
-    const mine: string[] = [];
-    (async () => {
-      const failed: string[] = [];
-      const entries = (Object.entries(sc) as [keyof Shortcuts, string][]).filter(([k]) => !NATIVE_SHORTCUTS.includes(k));
-      // A previous teleprompter window may have closed without cleaning up: release only
-      // these combinations (never the native safety hotkeys) before registering them again.
-      await unregister(entries.map(([, a]) => a)).catch(() => {});
-      // hide/show and click-through are registered natively (see lib/safety.ts)
-      for (const [k, acc] of Object.entries(sc) as [keyof Shortcuts, string][]) {
-        if (NATIVE_SHORTCUTS.includes(k)) continue;
-        try {
-          await register(acc, ev => { if (ev.state === 'Pressed') handlers.current[k]?.(); });
-          mine.push(acc);
-        } catch { failed.push(prettyAccel(acc)); }
-      }
-      if (!cancelled) setShortcutIssue(failed.length ? `Not available (in use by another app): ${failed.join(', ')}` : null);
-    })();
-    return () => { cancelled = true; if (mine.length) unregister(mine).catch(() => {}); };
+    setPrompterShortcuts(pp.globalShortcuts ? own.map(([, keys]) => keys) : []).then(failed => { if (!cancelled) showFailed(failed); }).catch(() => {});
+    const offPressed = onPrompterShortcut(keys => { const action = own.find(([, a]) => a === keys); if (action) handlers.current[action[0]]?.(); });
+    const offFailed = onPrompterShortcutsFailed(showFailed);
+    return () => { cancelled = true; offPressed(); offFailed(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scKey]);
 

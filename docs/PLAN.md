@@ -73,7 +73,7 @@ Severity: **High** = could fail a live presentation or break a stated promise. *
 | `src/lib/prefs.ts` comment | "the main window and the teleprompter never overwrite each other's preference changes" | Not true across windows (R4) |
 | BUILD_AND_INSTALL.md prerequisites | Node 22, VS Build Tools 2022 | Node 24 and Build Tools 2026 also work. List as minimums. |
 
-What checked out: the capture code does what the docs say (handle checks, read-back, masking fallback, re-apply before show). The loopback-only AI gateway is enforced and tested. The storage id check holds. The sanitiser is a strict allow-list. Click-through can't be enabled without its hotkey. Settings refuses duplicate shortcuts, so the prompter's `unregister` can't release the panic key. The CSP has no `unsafe-eval`. Closing the main window exits the app.
+What checked out: the capture code does what the docs say (handle checks, read-back, masking fallback, re-apply before show). The loopback-only AI gateway is enforced and tested. The storage id check holds. The sanitiser is a strict allow-list. Click-through can't be enabled without its hotkey. Settings refuses duplicate shortcuts, so the prompter's `unregister` can't release the panic key. (Later found wrong: an edited settings file could still do it. Since fixed in `safety.rs`.) The CSP has no `unsafe-eval`. Closing the main window exits the app.
 
 ### 1.3 Step 3: technical research
 
