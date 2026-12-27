@@ -21,6 +21,29 @@ export async function registerSafetyShortcuts(panic: string, clickThrough: strin
   return invoke<SafetyState>('set_safety_shortcuts', { panic, clickThrough });
 }
 
+/** Sets the teleprompter's own system-wide hotkeys (none, to release them).
+ *  Returns those that are not available. The safety hotkeys always come first. */
+export async function setPrompterShortcuts(keys: string[]): Promise<string[]> {
+  if (!isTauri()) return [];
+  return invoke<string[]>('set_prompter_shortcuts', { keys });
+}
+
+/** One of the teleprompter's own hotkeys was pressed. */
+export function onPrompterShortcut(fn: (keys: string) => void): () => void {
+  if (!isTauri()) return () => {};
+  let un: (() => void) | null = null, dead = false;
+  listen<string>('cue-shortcut', e => fn(e.payload)).then(u => { if (dead) u(); else un = u; });
+  return () => { dead = true; un?.(); };
+}
+
+/** The hotkeys were registered afresh; these are not available. */
+export function onPrompterShortcutsFailed(fn: (keys: string[]) => void): () => void {
+  if (!isTauri()) return () => {};
+  let un: (() => void) | null = null, dead = false;
+  listen<string[]>('cue-shortcuts-failed', e => fn(e.payload)).then(u => { if (dead) u(); else un = u; });
+  return () => { dead = true; un?.(); };
+}
+
 /** Hide / show the teleprompter from any window. Returns whether it is visible afterwards. */
 export async function prompterVisibility(action: 'hide' | 'show' | 'toggle'): Promise<boolean> {
   if (!isTauri()) return true;

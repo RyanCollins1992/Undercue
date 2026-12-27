@@ -10,7 +10,6 @@ Every direct dependency is listed below. Exact versions, including transitive on
 |---|---|---|---|---|---|
 | react, react-dom | 19.3.1 | MIT | User interface | github.com/facebook/react | None |
 | @tauri-apps/api | 2.13.0 | MIT / Apache-2.0 | Calls Undercue's own Rust commands; window control; events between Undercue's two windows | github.com/tauri-apps/tauri | Only what the capability files allow |
-| @tauri-apps/plugin-global-shortcut | 2.4.1 | MIT / Apache-2.0 | Registers the user's configured hotkeys | github.com/tauri-apps/plugins-workspace | Registers listed key combinations with Windows; no network |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Reads PDF text, fonts and page images | github.com/mozilla/pdf.js | None (eval disabled; fonts/cmaps bundled) |
 | tesseract.js, tesseract.js-core | 7.0.0 | Apache-2.0 | Offline OCR for scanned pages (loaded only when needed) | github.com/naptha/tesseract.js | None. Its default CDN paths are overridden with bundled files |
 | @tesseract.js-data/eng | 1.0.0 (4.0.0_best_int model) | Package MIT; model data Apache-2.0 (Tesseract) | English OCR model | github.com/naptha/tessdata | None |

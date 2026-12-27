@@ -12,6 +12,9 @@
 //!   app has taken a hotkey).
 //! * Showing the window or switching click-through never keeps the keyboard
 //!   focus away from the meeting app (see `keeping_focus`).
+//! * The teleprompter page's own hotkeys (next section, scrolling…) are registered
+//!   here too, at its request. The page can't touch hotkeys itself, so asking
+//!   for the keys of a safety hotkey never releases it or takes it over.
 //! * Every few seconds, and after the PC wakes, `check` makes sure the hotkeys
 //!   are registered and the window is still on top. It runs here so it also works
 //!   while the teleprompter is hidden, when the hotkey matters most.
@@ -20,12 +23,16 @@ use serde::Serialize;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 use crate::capture;
 
 const PROMPTER: &str = "prompter";
 pub const EVENT: &str = "cue-safety";
+/// Tells the page which of its hotkeys was pressed (the keys, as it gave them).
+const PAGE_KEY: &str = "cue-shortcut";
+/// Tells the page which of its hotkeys are not available.
+const PAGE_KEYS_FAILED: &str = "cue-shortcuts-failed";
 
 #[derive(Default)]
 pub struct Safety {
@@ -37,6 +44,9 @@ struct Inner {
     panic_key: Hotkey,
     click_key: Hotkey,
     click_through: bool,
+    /// The teleprompter page's own hotkeys: those it asked for, and those registered.
+    page_wanted: Vec<String>,
+    page_held: Vec<String>,
 }
 
 /// A safety hotkey: the keys the user chose, and the keys registered now.
@@ -290,6 +300,55 @@ fn refresh_hotkeys(app: &AppHandle, woke: bool) -> (Refreshed, Refreshed) {
     (panic_res, click_res)
 }
 
+/// Splits the page's hotkeys into those to register and those to refuse: anything
+/// with the same keys as a safety hotkey (even one still waiting for another app
+/// to let go of its keys), repeats, and keys that would take over
+/// normal typing (they need Ctrl, Alt or the Windows key).
+fn page_hotkeys(g: &Inner) -> (Vec<String>, Vec<String>) {
+    let parse = |keys: &String| keys.parse::<Shortcut>().ok();
+    let mut used: Vec<u32> = [&g.panic_key, &g.click_key].iter().filter_map(|k| k.wanted.as_ref()).filter_map(parse).map(|k| k.id()).collect();
+    g.page_wanted.iter().cloned().partition(|keys| {
+        let Some(k) = parse(keys) else { return false };
+        let ok = k.mods.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER) && !used.contains(&k.id());
+        used.push(k.id());
+        ok
+    })
+}
+
+fn release_page_hotkeys(app: &AppHandle) {
+    let held = std::mem::take(&mut app.state::<Safety>().inner.lock().unwrap().page_held);
+    for keys in held {
+        let _ = app.global_shortcut().unregister(keys.as_str());
+    }
+}
+
+/// Registers the page's hotkeys afresh. Returns those that are not available.
+fn register_page_hotkeys(app: &AppHandle) -> Vec<String> {
+    release_page_hotkeys(app);
+    let (allowed, mut failed) = page_hotkeys(&app.state::<Safety>().inner.lock().unwrap());
+    let (held, taken): (Vec<_>, Vec<_>) = allowed.into_iter().partition(|keys| {
+        let pressed = keys.clone();
+        app.global_shortcut()
+            .on_shortcut(keys.as_str(), move |app, _sc, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    let _ = app.emit_to(PROMPTER, PAGE_KEY, &pressed);
+                }
+            })
+            .is_ok()
+    });
+    app.state::<Safety>().inner.lock().unwrap().page_held = held;
+    failed.extend(taken);
+    failed
+}
+
+/// Sets the teleprompter page's own hotkeys (none, to release them). Returns
+/// those that are not available.
+#[tauri::command]
+pub fn set_prompter_shortcuts(app: AppHandle, keys: Vec<String>) -> Vec<String> {
+    app.state::<Safety>().inner.lock().unwrap().page_wanted = keys;
+    register_page_hotkeys(&app)
+}
+
 /// Register (or re-register) the two safety hotkeys. Returns what worked.
 #[tauri::command]
 pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String) -> SafetyState {
@@ -305,7 +364,10 @@ pub fn set_safety_shortcuts(app: AppHandle, panic: String, click_through: String
     for k in old.into_iter().flatten() {
         let _ = app.global_shortcut().unregister(k.as_str());
     }
+    // The page's hotkeys step aside, so the safety hotkeys get their keys first.
+    release_page_hotkeys(&app);
     let (panic_res, click_res) = refresh_hotkeys(&app, false);
+    let _ = app.emit_to(PROMPTER, PAGE_KEYS_FAILED, register_page_hotkeys(&app));
     let mut st = state(&app);
     st.panic_error = panic_res.and_then(Result::err);
     st.click_error = if same { Some("Same keys as the hide/show shortcut".into()) } else { click_res.and_then(Result::err) };
@@ -348,6 +410,9 @@ fn check(app: &AppHandle, woke: bool) {
     };
     let before = held(app);
     refresh_hotkeys(app, woke);
+    if woke {
+        let _ = app.emit_to(PROMPTER, PAGE_KEYS_FAILED, register_page_hotkeys(app));
+    }
     if held(app) != before {
         broadcast(app);
     }
@@ -384,15 +449,21 @@ pub fn safety_state(app: AppHandle) -> SafetyState {
 }
 
 /// Called when the teleprompter window is destroyed: click-through cannot
-/// carry over into a new window.
+/// carry over into a new window, and the page's hotkeys go back to other apps.
 pub fn on_prompter_closed(app: &AppHandle) {
-    app.state::<Safety>().inner.lock().unwrap().click_through = false;
+    {
+        let s = app.state::<Safety>();
+        let mut g = s.inner.lock().unwrap();
+        g.click_through = false;
+        g.page_wanted.clear();
+    }
+    release_page_hotkeys(app);
     broadcast(app);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{refresh, should_give_back, should_raise, woke_up, Hotkey, CHECK_EVERY};
+    use super::{page_hotkeys, refresh, should_give_back, Inner, should_raise, woke_up, Hotkey, CHECK_EVERY};
     use std::cell::RefCell;
     use std::time::Duration;
 
@@ -437,6 +508,33 @@ mod tests {
 
     fn hotkey(wanted: Option<&str>, held: Option<&str>) -> Hotkey {
         Hotkey { wanted: wanted.map(Into::into), held: held.map(Into::into) }
+    }
+
+    /// The safety hotkeys here are wanted but not registered, as when another app has them.
+    fn split(page: &[&str], safety: &[&str]) -> (Vec<String>, Vec<String>) {
+        let key = |i: usize| Hotkey { wanted: safety.get(i).map(|k| k.to_string()), held: None };
+        let page_wanted = page.iter().map(|k| k.to_string()).collect();
+        page_hotkeys(&Inner { panic_key: key(0), click_key: key(1), page_wanted, ..Default::default() })
+    }
+
+    #[test]
+    fn the_page_never_gets_the_keys_of_a_safety_hotkey() {
+        let (allowed, refused) = split(&["Control+Alt+PageDown", "Control+Alt+H", "Control+Alt+T"], &["Control+Alt+H", "Control+Alt+T"]);
+        assert_eq!(allowed, ["Control+Alt+PageDown"]);
+        assert_eq!(refused, ["Control+Alt+H", "Control+Alt+T"]);
+        // The same keys written another way are still the same keys.
+        assert_eq!(split(&["alt+ctrl+KeyH"], &["Control+Alt+H"]).1, ["alt+ctrl+KeyH"]);
+    }
+
+    #[test]
+    fn the_page_cannot_take_over_normal_typing_or_repeat_a_hotkey() {
+        for keys in ["A", "Space", "F9", "Shift+A", "", "nonsense"] {
+            assert_eq!(split(&[keys], &[]), (vec![], vec![keys.to_string()]), "{keys}");
+        }
+        for keys in ["Control+J", "Alt+J", "Super+J"] {
+            assert_eq!(split(&[keys], &[]).0, [keys]);
+        }
+        assert_eq!(split(&["Control+J", "Control+J"], &[]), (vec!["Control+J".into()], vec!["Control+J".into()]));
     }
 
     #[test]
