@@ -13,6 +13,23 @@
     "core:window:allow-hide",
     "core:window:allow-close",
     "core:window:allow-set-always-on-top",
-    "core:event:default"
+    "core:event:default",
+    "allow-list-demos",
+    "allow-load-demo",
+    "allow-save-demo",
+    "allow-delete-demo",
+    "allow-save-source-pdf",
+    "allow-read-source-pdf",
+    "allow-copy-source-pdf",
+    "allow-load-prefs",
+    "allow-update-prefs",
+    "allow-data-dir",
+    "allow-set-safety-shortcuts",
+    "allow-prompter-visibility",
+    "allow-set-click-through",
+    "allow-safety-state",
+    "allow-ai-models",
+    "allow-ai-chat",
+    "allow-ai-log"
   ]
 }

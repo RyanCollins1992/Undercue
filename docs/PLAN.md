@@ -254,6 +254,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `docs/SECURITY.md`.
 - **Tests:** e2e check that calling `delete_demo` from the prompter is refused.
 - **Manual check:** full app run-through: import, edit, present, Meeting Mode, AI check (Ollama off).
+- **Result:** done as planned, except that a Rust test tries every command from each window with the app's real permissions, instead of one e2e check. Follow-up: Tauri's own window, tray and hotkey functions still reach other windows, and `prompter.json` grants a few the page doesn't use (`unregister-all`, `set-focus`, `center`, `inner-size`, `hide`, and the tray and menu parts of `core:default`). Remove those on their own branch.
 
 ### Stage 10 — End-to-end tests on Windows (M) · `test/e2e-windows`
 - **Goal:** the existing 30 WebDriver checks run on Windows too.

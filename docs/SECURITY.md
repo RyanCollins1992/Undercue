@@ -39,7 +39,12 @@ Data is **not encrypted** at rest. It is protected by your Windows account and a
 
 ## Permissions (Tauri capabilities)
 
-Tauri grants each window only the core and plugin permissions listed in `src-tauri/capabilities/`. Undercue's own Rust commands (listed below) can currently be called from either window; limiting them per window is planned ([PLAN.md](PLAN.md), Stage 9). Both windows load only Undercue's bundled code.
+Tauri grants each window only the permissions listed in `src-tauri/capabilities/`, and refuses everything else before it runs. That includes Undercue's own Rust commands. The teleprompter can't list, save or delete scripts, read or store PDFs, or use the AI gateway. It can read any script whose id it knows, and read and change the settings. A Rust test tries every command from each window. Both windows load only Undercue's bundled code.
+
+This limits what a fault in the teleprompter page could do, but doesn't remove every risk:
+
+- The settings file is shared. The teleprompter can change any setting, including the AI address (which must still be on this computer), and the file contains the ids of scripts already presented.
+- Tauri's own window, tray and hotkey functions aren't limited to the window that calls them. A fault in the teleprompter page could still close the main window, which quits Undercue, or remove the tray icon or the hotkeys.
 
 - **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
 - **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.

@@ -36,3 +36,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Wind
 # On Windows it uses a named mutex and a window message (WM_COPYDATA); no network.
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
+
+# Only for tests: Tauri's own stand-in windows, used to check what each window may do.
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
