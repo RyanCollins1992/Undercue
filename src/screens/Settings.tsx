@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onChange: (p: Prefs) => void; onClose: () => void }) {
   const [dir, setDir] = useState('');
   useEffect(() => { store.dataDir().then(setDir).catch(() => setDir('(unavailable)')); }, []);
+  // `fn` runs a moment later, so read the control's new value before calling this.
   const set = async (fn: (p: Prefs) => void) => onChange(await updatePrefs(fn));
   const pp = prefs.prompter;
 
@@ -33,12 +34,12 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
           <Slider label="Line spacing" value={pp.lineHeight} min={1.2} max={2.2} step={0.05} onChange={v => set(p => { p.prompter.lineHeight = v; })} />
           <Slider label="Background opacity" value={Math.round(pp.opacity * 100)} min={30} max={100} step={1} suffix="%" onChange={v => set(p => { p.prompter.opacity = v / 100; })} />
           <Slider label="Auto-scroll speed" value={pp.autoScrollSpeed} min={5} max={120} step={1} suffix=" px/s" onChange={v => set(p => { p.prompter.autoScrollSpeed = v; })} />
-          <label className="check-row"><input type="checkbox" checked={pp.showTimer} onChange={e => set(p => { p.prompter.showTimer = e.target.checked; })} />Show elapsed-time timer</label>
+          <label className="check-row"><input type="checkbox" checked={pp.showTimer} onChange={e => { const on = e.target.checked; set(p => { p.prompter.showTimer = on; }); }} />Show elapsed-time timer</label>
         </section>
 
         <section>
           <h3><Icon name="shield" size={15} /> Screen-sharing privacy</h3>
-          <label className="check-row"><input type="checkbox" checked={pp.captureExclusion} onChange={e => set(p => { p.prompter.captureExclusion = e.target.checked; })} />
+          <label className="check-row"><input type="checkbox" checked={pp.captureExclusion} onChange={e => { const on = e.target.checked; set(p => { p.prompter.captureExclusion = on; }); }} />
             Hide the teleprompter from screen capture</label>
           <p className="muted small">
             Uses the Windows setting that excludes a window from screen capture (Windows 10 version 2004 or later).
@@ -53,7 +54,7 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
 
         <section>
           <h3>Keyboard shortcuts</h3>
-          <label className="check-row"><input type="checkbox" checked={pp.globalShortcuts} onChange={e => set(p => { p.prompter.globalShortcuts = e.target.checked; })} />
+          <label className="check-row"><input type="checkbox" checked={pp.globalShortcuts} onChange={e => { const on = e.target.checked; set(p => { p.prompter.globalShortcuts = on; }); }} />
             Work while another app (e.g. Teams or your browser) is focused</label>
           <p className="muted small">When on, Undercue asks Windows to reserve only the key combinations listed below, and only while the teleprompter is open. It does not see or record any other keys.</p>
           <p className="muted small"><strong>Panic hide / show</strong> and <strong>Click-through</strong> are safety controls: they are always reserved while Undercue is running, even with the option above off, so you can hide the script or regain the mouse at any moment. If another app already uses one of them, Undercue says so and the buttons in the bar at the top of this window do the same job.</p>
@@ -83,6 +84,9 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
 function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void) => Promise<void> }) {
   const ai = prefs.ai;
   const [endpoint, setEndpoint] = useState(ai.endpoint);
+  // What is typed shows at once; the saved name follows a moment later.
+  const [model, setModel] = useState(ai.model);
+  const saveModel = (name: string) => { setModel(name); set(p => { p.ai.model = name.trim(); }); };
   const [models, setModels] = useState<string[] | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const check = async () => {
@@ -90,7 +94,9 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
     try {
       const list = await localProvider(endpoint).listModels();
       setModels(list);
-      await set(p => { p.ai.endpoint = endpoint; if (list.length && !list.includes(p.ai.model)) p.ai.model = list.find(m => m.startsWith('phi4-mini')) ?? list[0]; });
+      let used = model;
+      await set(p => { p.ai.endpoint = endpoint; if (list.length && !list.includes(p.ai.model)) p.ai.model = list.find(m => m.startsWith('phi4-mini')) ?? list[0]; used = p.ai.model; });
+      setModel(used);
       setStatus(list.length ? { ok: true, msg: `Connected. ${list.length} model${list.length === 1 ? '' : 's'} available.` } : { ok: false, msg: 'Connected, but no local models are installed. Run: ollama pull phi4-mini' });
     } catch (e) { setModels(null); setStatus({ ok: false, msg: e instanceof Error ? e.message : String(e) }); }
   };
@@ -109,15 +115,15 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
             <button className="btn small" onClick={check}>Check</button></div>
           <div className="row"><span>Model</span>
             {models && models.length
-              ? <select className="input" style={{ height: 30 }} value={ai.model} onChange={e => set(p => { p.ai.model = e.target.value; })}>{models.map(m => <option key={m}>{m}</option>)}</select>
-              : <input className="input" style={{ height: 30 }} value={ai.model} onChange={e => set(p => { p.ai.model = e.target.value.trim(); })} />}
+              ? <select className="input" style={{ height: 30 }} value={ai.model} onChange={e => saveModel(e.target.value)}>{models.map(m => <option key={m}>{m}</option>)}</select>
+              : <input className="input" style={{ height: 30 }} value={model} onChange={e => saveModel(e.target.value)} />}
           </div>
           {status && <p className={`small ${status.ok ? 'muted' : 'err'}`}>{status.msg}</p>}
         </>
       )}
       {ai.mode === 'copy' && <p className="muted small">Undercue builds the prompt; you paste it into an AI tool your company approves and paste the reply back. Undercue checks the reply against your notes before you use it. Undercue itself makes no network connection.</p>}
       {ai.mode !== 'off' && (
-        <label className="check-row small"><input type="checkbox" checked={ai.logText} onChange={e => set(p => { p.ai.logText = e.target.checked; })} />Include the text sent and received in the local AI log (off: only timings and counts are logged)</label>
+        <label className="check-row small"><input type="checkbox" checked={ai.logText} onChange={e => { const on = e.target.checked; set(p => { p.ai.logText = on; }); }} />Include the text sent and received in the local AI log (off: only timings and counts are logged)</label>
       )}
     </section>
   );

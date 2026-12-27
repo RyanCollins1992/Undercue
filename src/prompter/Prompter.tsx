@@ -538,7 +538,7 @@ export function Prompter() {
             <RangeCtl label="Reading line" min={15} max={60} step={1} value={Math.round(pp.meeting.readingLine * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.meeting.readingLine = v / 100; })} />
             <RangeCtl label="Background" min={30} max={100} step={1} value={Math.round(pp.opacity * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.opacity = v / 100; })} />
             <label className="p-check"><input type="checkbox" checked={pp.locked} onChange={toggleLock} />Lock position and size</label>
-            <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => savePrompter(p => { p.prompter.showTimer = e.target.checked; })} />Show timer</label>
+            <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => { const on = e.target.checked; savePrompter(p => { p.prompter.showTimer = on; }); }} />Show timer</label>
             <div className="p-panel-sep" />
             {deviceAndSafety()}
             <p className="p-note">Undercue reopens Meeting Mode where you left it. Drag the top bar to move it, or the corner to resize.</p>
@@ -688,10 +688,10 @@ export function Prompter() {
           <RangeCtl label="Line spacing" min={1.2} max={2.2} step={0.05} value={pp.lineHeight} fmt={v => v.toFixed(2)} onChange={v => savePrompter(p => { p.prompter.lineHeight = v; })} />
           <RangeCtl label="Background" min={30} max={100} step={1} value={Math.round(pp.opacity * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.opacity = v / 100; })} />
           <RangeCtl label="Scroll speed" min={5} max={120} step={1} value={pp.autoScrollSpeed} fmt={v => `${v}`} onChange={v => savePrompter(p => { p.prompter.autoScrollSpeed = v; })} />
-          <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => savePrompter(p => { p.prompter.showTimer = e.target.checked; })} />Show timer</label>
-          <label className="p-check"><input type="checkbox" checked={pp.pauseOnHover} onChange={e => savePrompter(p => { p.prompter.pauseOnHover = e.target.checked; })} />Auto-scroll: pause while the pointer is over the text</label>
-          <label className="p-check"><input type="checkbox" checked={pp.pauseOnSilence} onChange={e => savePrompter(p => { p.prompter.pauseOnSilence = e.target.checked; })} />Auto-scroll: pause when I stop talking (microphone volume only)</label>
-          <label className="p-check"><input type="checkbox" checked={pp.showHeard} onChange={e => savePrompter(p => { p.prompter.showHeard = e.target.checked; })} />Voice following: show what Undercue hears</label>
+          <label className="p-check"><input type="checkbox" checked={pp.showTimer} onChange={e => { const on = e.target.checked; savePrompter(p => { p.prompter.showTimer = on; }); }} />Show timer</label>
+          <label className="p-check"><input type="checkbox" checked={pp.pauseOnHover} onChange={e => { const on = e.target.checked; savePrompter(p => { p.prompter.pauseOnHover = on; }); }} />Auto-scroll: pause while the pointer is over the text</label>
+          <label className="p-check"><input type="checkbox" checked={pp.pauseOnSilence} onChange={e => { const on = e.target.checked; savePrompter(p => { p.prompter.pauseOnSilence = on; }); }} />Auto-scroll: pause when I stop talking (microphone volume only)</label>
+          <label className="p-check"><input type="checkbox" checked={pp.showHeard} onChange={e => { const on = e.target.checked; savePrompter(p => { p.prompter.showHeard = on; }); }} />Voice following: show what Undercue hears</label>
           <div className="p-panel-sep" />
           {deviceAndSafety()}
           {shortcutIssue && <p className="p-note warn">{shortcutIssue}</p>}
