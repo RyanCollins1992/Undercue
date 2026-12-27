@@ -3,6 +3,7 @@ import type { Demo } from '../model';
 import { referenceSections, runSections } from '../model';
 import type { AppActions } from '../App';
 import { Icon } from '../components/Icon';
+import { hint, iconHint } from '../lib/hints';
 
 export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions }) {
   const importClick = async () => { const f = await actions.pickPdf(); if (f) await actions.importFile(f); };
@@ -14,8 +15,8 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
           <p className="muted">Start a blank script or import a PDF, check the wording, then present from a floating teleprompter.</p>
         </div>
         <div className="hero-actions">
-          <button className="btn ghost" onClick={actions.createBlank}><Icon name="plus" />New blank</button>
-          <button className="btn primary" onClick={importClick}><Icon name="upload" />Import PDF</button>
+          <button className="btn ghost" {...hint('New blank', 'Starts an empty script for you to write.')} onClick={actions.createBlank}><Icon name="plus" />New blank</button>
+          <button className="btn primary" {...hint('Import PDF', 'Makes a script from a PDF on this computer.')} onClick={importClick}><Icon name="upload" />Import PDF</button>
         </div>
       </section>
 
@@ -63,10 +64,10 @@ function DemoCard({ d, actions }: { d: Demo; actions: AppActions }) {
         <p className="muted small">Edited {relTime(d.updatedAt)}{flags ? <span className="pill warn">{flags} to review</span> : null}</p>
       </button>
       <div className="demo-card-actions">
-        <button className="btn small primary" onClick={() => actions.startMeeting(d)} title="Compact teleprompter under your webcam, hidden from screen sharing where supported"><Icon name="video" size={13} />Meeting mode</button>
-        <button className="btn small" onClick={() => actions.start(d)}><Icon name="play" size={13} />Present</button>
+        <button className="btn small primary" onClick={() => actions.startMeeting(d)} {...hint('Meeting mode', 'Compact teleprompter under your webcam. It asks Windows to keep it out of screen sharing.')}><Icon name="video" size={13} />Meeting mode</button>
+        <button className="btn small" {...hint('Present', 'Opens this script in the full teleprompter.')} onClick={() => actions.start(d)}><Icon name="play" size={13} />Present</button>
         <button className="btn small ghost" onClick={() => actions.open(d.id)}>Edit</button>
-        <button className="icon-btn" aria-label="More" onClick={() => setMenu(m => !m)}><Icon name="more" /></button>
+        <button className="icon-btn" {...iconHint('More', 'Rename, duplicate or delete this script.')} onClick={() => setMenu(m => !m)}><Icon name="more" /></button>
       </div>
       {menu && (
         <div className="menu" role="menu">

@@ -125,3 +125,7 @@ button { cursor: pointer; }
 .sv-block.point .sv-label { color: var(--point); }
 .sv-block.upcoming { opacity: .8; }
 
+/* Hover hints, in both windows (src/lib/hints.ts). */
+.hint { position: fixed; z-index: 100; max-width: min(250px, calc(100vw - 8px)); padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--panel-2); color: var(--text-2); box-shadow: var(--shadow); font: 400 12px/1.4 var(--font); overflow-wrap: anywhere; pointer-events: none; }
+.hint[hidden] { display: none; }
+.hint strong { display: block; color: var(--text); font-weight: 650; }

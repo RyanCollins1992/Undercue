@@ -6,6 +6,7 @@ import { store } from '../lib/store';
 import { subscribe, send } from '../lib/events';
 import { updatePrefs } from '../lib/prefs';
 import { isTauri } from '../lib/platform';
+import { hint, iconHint } from '../lib/hints';
 import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
 import { onBlank, onSafety, prompterVisibility, safetyState, setClickThrough, type SafetyState } from '../lib/safety';
 import { listMics } from '../lib/voice/engine';
@@ -435,10 +436,11 @@ export function Prompter() {
   const isDone = session.completed.includes(section.id);
   const progressPct = run.length > 1 ? (cur / (run.length - 1)) * 100 : 100;
 
-  const Progress = ({ big }: { big?: boolean }) => (
+  // A plain function, not a component: a component made here would be rebuilt every second.
+  const progress = (big?: boolean) => (
     <div className={`p-track${big ? ' big' : ''}`} role="list" aria-label="Progress">
       {run.map((s, i) => (
-        <button key={s.id} role="listitem" title={`${i + 1}. ${s.title}${session.completed.includes(s.id) ? ' (done)' : ''}`}
+        <button key={s.id} role="listitem" aria-label={`${i + 1}. ${s.title}`} {...hint(`${i + 1}. ${s.title}`, session.completed.includes(s.id) ? 'Done. Click to go to this section.' : 'Click to go to this section.')}
           className={`seg-${i === cur ? 'cur' : session.completed.includes(s.id) ? 'done' : 'todo'}${s.optional ? ' opt' : ''}`}
           onClick={() => go(i)} aria-current={i === cur} />
       ))}
@@ -455,11 +457,13 @@ export function Prompter() {
   const secElapsed = (Date.now() - sectionStart) / 1000;
   const overTime = !!section.minutes && secElapsed > section.minutes * 60;
 
+  const hideText = `Hides the teleprompter at once. ${safety?.panicRegistered ? `${prettyAccel(sc.toggleVisible)} shows it again.` : 'To show it again, use the main Undercue window or its tray icon.'}`;
+
   // render helpers (plain functions, not components, so inputs keep focus across the 1-second timer re-render)
   const densitySeg = (small?: boolean) => (
     <div className={`p-modes density${small ? ' small' : ''}`} role="tablist" aria-label={`Script view (${prettyAccel(sc.cycleDensity)})`}>
       {DENSITIES.map(d => <button key={d.k} role="tab" aria-selected={density === d.k} className={density === d.k ? 'on' : ''}
-        title={`${d.label}: ${d.tip} (${prettyAccel(sc.cycleDensity)} switches)`} onClick={() => setDensity(d.k)}>{small ? d.short : d.label}</button>)}
+        {...hint(d.label, `${d.tip}. ${prettyAccel(sc.cycleDensity)} switches view.`)} onClick={() => setDensity(d.k)}>{small ? d.short : d.label}</button>)}
     </div>
   );
 
@@ -491,21 +495,21 @@ export function Prompter() {
       <Shell style={style} compact meeting locked={pp.locked} clickThrough={!!safety?.clickThrough}>
         <div className="p-head" data-tauri-drag-region={!pp.locked || undefined}>
           <span className="p-count" data-tauri-drag-region={!pp.locked || undefined}>{cur + 1}<span>/{run.length}</span></span>
-          <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} title={section.title}>{section.title}</span>
+          <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} {...hint(section.title)}>{section.title}</span>
           {pp.showTimer && (
-            <button className={`p-timer small${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} title={timer.pausedAt ? 'Timer paused — click to resume' : `Elapsed${planned ? ` of ${fmt(planned * 60)} planned` : ''} — click to pause`}>
+            <button className={`p-timer small${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} {...hint('Timer', `Time since you started${planned ? `, of ${fmt(planned * 60)} planned` : ''}. Click to ${timer.pausedAt ? 'resume' : 'pause'}.`)}>
               {fmt(elapsed)}
             </button>
           )}
           <CaptureChip status={capture} small />
           {densitySeg(true)}
-          <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} title={voiceOn ? `Stop voice following (${prettyAccel(sc.toggleVoice)})` : `Follow my voice (${prettyAccel(sc.toggleVoice)})`} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
-          <button className={`p-icon${panel === 'layout' ? ' on' : ''}`} title="Meeting layout and privacy" onClick={() => openPanel('layout')}><Icon name="settings" size={14} /></button>
-          <button className="p-icon" title={`Hide now (${prettyAccel(sc.toggleVisible)} to show again)`} onClick={hide}><Icon name="eyeOff" size={14} /></button>
-          <button className="p-icon" title="End Meeting Mode" onClick={closeWindow}><Icon name="close" size={14} /></button>
+          <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} {...iconHint(voiceOn ? 'Stop voice following' : 'Voice following', voiceOn ? `Turns the microphone off (${prettyAccel(sc.toggleVoice)}).` : `Uses your microphone to scroll as you speak (${prettyAccel(sc.toggleVoice)}).`)} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
+          <button className={`p-icon${panel === 'layout' ? ' on' : ''}`} {...iconHint('Meeting layout', 'Position, text size, microphone and screen-sharing privacy.')} onClick={() => openPanel('layout')}><Icon name="settings" size={14} /></button>
+          <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
+          <button className="p-icon" {...iconHint('End Meeting Mode', 'Closes the teleprompter. Your script and place are saved.')} onClick={closeWindow}><Icon name="close" size={14} /></button>
         </div>
         {(reminder || section.minutes) && (
-          <div className={`p-remind${overTime ? ' over' : ''}`} title={reminder ?? undefined}>
+          <div className={`p-remind${overTime ? ' over' : ''}`} {...(reminder ? hint('Reminder', reminder) : {})}>
             {reminder && <><Icon name="alert" size={12} /><span className="p-remind-text">{reminder}</span></>}
             <span className="p-spacer" />
             {section.minutes ? <span className="p-remind-time">{fmt(secElapsed)} / {section.minutes} min</span> : null}
@@ -519,9 +523,9 @@ export function Prompter() {
         </div>
         <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next} pauseKey={prettyAccel(sc.togglePause)} />
         <div className="p-foot compact">
-          <button className="p-icon" title={`Previous section (${prettyAccel(sc.previous)})`} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
-          <Progress />
-          <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} title={next ? `Next: ${next.title} (${prettyAccel(sc.next)})` : 'Last section'} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
+          <button className="p-icon" {...iconHint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
+          {progress()}
+          <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} {...iconHint('Next section', next ? `Goes to “${next.title}” (${prettyAccel(sc.next)}).` : 'This is the last section.')} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
         </div>
         {panel === 'layout' && (
           <Panel onClose={() => setPanel(null)} title="Meeting layout">
@@ -541,7 +545,7 @@ export function Prompter() {
                 <button className={pp.meeting.align === 'center' ? 'on' : ''} onClick={() => savePrompter(p => { p.prompter.meeting.align = 'center'; })}>Centred</button>
               </div>
             </div>
-            <div className="p-ctl"><span>Text size</span><button className="p-icon" onClick={() => setFont(-2)} title={prettyAccel(sc.fontDown)}><Icon name="minus" size={13} /></button><b>{pp.fontSize}</b><button className="p-icon" onClick={() => setFont(2)} title={prettyAccel(sc.fontUp)}><Icon name="plus" size={13} /></button></div>
+            <div className="p-ctl"><span>Text size</span><button className="p-icon" onClick={() => setFont(-2)} {...iconHint('Smaller text', `Makes the script text smaller (${prettyAccel(sc.fontDown)}).`)}><Icon name="minus" size={13} /></button><b>{pp.fontSize}</b><button className="p-icon" onClick={() => setFont(2)} {...iconHint('Larger text', `Makes the script text larger (${prettyAccel(sc.fontUp)}).`)}><Icon name="plus" size={13} /></button></div>
             <RangeCtl label="Reading line" min={15} max={60} step={1} value={Math.round(pp.meeting.readingLine * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.meeting.readingLine = v / 100; })} />
             <RangeCtl label="Background" min={30} max={100} step={1} value={Math.round(pp.opacity * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.opacity = v / 100; })} />
             <label className="p-check"><input type="checkbox" checked={pp.locked} onChange={toggleLock} />Lock position and size</label>
@@ -565,11 +569,11 @@ export function Prompter() {
       <Shell style={style} compact locked={pp.locked}>
         <div className="p-head" data-tauri-drag-region={!pp.locked || undefined}>
           <span className="p-count" data-tauri-drag-region={!pp.locked || undefined}>{cur + 1}<span>/{run.length}</span></span>
-          <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} title={section.title}>{section.title}</span>
+          <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} {...hint(section.title)}>{section.title}</span>
           <CaptureChip status={capture} small />
-          <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} title={voiceOn ? 'Stop voice following' : 'Follow my voice'} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
-          <button className="p-icon" title="Expand" onClick={toggleExpanded}><Icon name="expand" size={14} /></button>
-          <button className="p-icon" title={`Hide (${prettyAccel(sc.toggleVisible)} to show again)`} onClick={hide}><Icon name="eyeOff" size={14} /></button>
+          <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} {...iconHint(voiceOn ? 'Stop voice following' : 'Voice following', voiceOn ? `Turns the microphone off (${prettyAccel(sc.toggleVoice)}).` : `Uses your microphone to scroll as you speak (${prettyAccel(sc.toggleVoice)}).`)} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
+          <button className="p-icon" {...iconHint('Expand', `Shows the full teleprompter with all its controls (${prettyAccel(sc.toggleExpanded)}).`)} onClick={toggleExpanded}><Icon name="expand" size={14} /></button>
+          <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
         </div>
         <div className="p-body compact" ref={body} onWheel={onManual} onPointerDown={onManual}
           onPointerEnter={() => setHovering(true)} onPointerLeave={() => setHovering(false)}>
@@ -577,9 +581,9 @@ export function Prompter() {
         </div>
         {(voice.state === 'error' || voice.state === 'loading') && <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next} />}
         <div className="p-foot compact">
-          <button className="p-icon" title="Previous section" onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
-          <Progress />
-          <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} title={next ? `Next: ${next.title}` : 'Last section'} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
+          <button className="p-icon" {...iconHint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
+          {progress()}
+          <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} {...iconHint('Next section', next ? `Goes to “${next.title}” (${prettyAccel(sc.next)}).` : 'This is the last section.')} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
         </div>
         {panel === 'voice' && <VoiceConsent onCancel={() => setPanel(null)} onStart={() => { savePrompter(p => { p.prompter.voiceConsent = true; }); setPanel(null); setScrolling(false); voice.start(); }} />}
         {!pp.locked && <div className="p-grip" onMouseDown={startResize} aria-hidden="true" />}
@@ -591,25 +595,25 @@ export function Prompter() {
   return (
     <Shell style={style} locked={pp.locked} clickThrough={!!safety?.clickThrough}>
       <div className="p-head" data-tauri-drag-region={!pp.locked || undefined}>
-        <span className="p-demo" data-tauri-drag-region={!pp.locked || undefined} title={demo.name}>{demo.name}</span>
+        <span className="p-demo" data-tauri-drag-region={!pp.locked || undefined} {...hint(demo.name)}>{demo.name}</span>
         {pp.showTimer && (
-          <button className={`p-timer${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} title={timer.pausedAt ? 'Timer paused — click to resume' : 'Elapsed time — click to pause'}>
+          <button className={`p-timer${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} {...hint('Timer', `Time since you started${planned ? `, of ${fmt(planned * 60)} planned` : ''}. Click to ${timer.pausedAt ? 'resume' : 'pause'}.`)}>
             <Icon name={timer.pausedAt ? 'pause' : 'timer'} size={12} />{fmt(elapsed)}{planned ? <span className="p-planned">/ {fmt(planned * 60)}</span> : null}
           </button>
         )}
         <CaptureChip status={capture} />
         <span className="p-spacer" data-tauri-drag-region={!pp.locked || undefined} />
-        <button className={`p-icon${panel === 'display' ? ' on' : ''}`} title="Display settings" onClick={() => openPanel('display')}><Icon name="text" size={14} /></button>
-        <button className={`p-icon${pp.locked ? ' on' : ''}`} title={pp.locked ? 'Unlock position' : 'Lock position and size'} onClick={toggleLock}><Icon name={pp.locked ? 'lock' : 'unlock'} size={14} /></button>
-        <button className="p-icon" title="Collapse to compact" onClick={toggleExpanded}><Icon name="collapse" size={14} /></button>
-        <button className="p-icon" title={`Hide (${prettyAccel(sc.toggleVisible)} to show again)`} onClick={hide}><Icon name="eyeOff" size={14} /></button>
-        <button className="p-icon" title="Close teleprompter" onClick={closeWindow}><Icon name="close" size={14} /></button>
+        <button className={`p-icon${panel === 'display' ? ' on' : ''}`} {...iconHint('Display settings', 'Text size, background, microphone and screen-sharing privacy.')} onClick={() => openPanel('display')}><Icon name="text" size={14} /></button>
+        <button className={`p-icon${pp.locked ? ' on' : ''}`} {...iconHint(pp.locked ? 'Unlock position' : 'Lock position', pp.locked ? 'Lets you move and resize the teleprompter again.' : 'Stops the teleprompter being moved or resized by accident.')} onClick={toggleLock}><Icon name={pp.locked ? 'lock' : 'unlock'} size={14} /></button>
+        <button className="p-icon" {...iconHint('Collapse', `Shrinks to a small teleprompter with only the script (${prettyAccel(sc.toggleExpanded)}).`)} onClick={toggleExpanded}><Icon name="collapse" size={14} /></button>
+        <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
+        <button className="p-icon" {...iconHint('Close teleprompter', 'Closes the teleprompter. Your script and place are saved.')} onClick={closeWindow}><Icon name="close" size={14} /></button>
       </div>
 
       <div className="p-nav">
-        <Progress big />
+        {progress(true)}
         <div className="p-section-head">
-          <button className="p-jump" onClick={() => setPanel(p => (p === 'jump' ? null : 'jump'))} title="Jump to any section">
+          <button className="p-jump" onClick={() => setPanel(p => (p === 'jump' ? null : 'jump'))} {...hint('Jump to section', 'Lists every section so you can go straight to one.')}>
             <span className="p-count">{refSection ? <Icon name="book" size={13} /> : <>{cur + 1}<span>/{run.length}</span></>}</span>
             <span className="p-title big">{shown.title}</span>
             <Icon name="chevronDown" size={14} />
@@ -621,11 +625,11 @@ export function Prompter() {
             {refSection && <button className="p-badge back" onClick={() => setRefIdx(null)}>Back to {cur + 1}. {section.title}</button>}
           </div>
           {refs.length > 0 && (
-            <button className={`p-icon${panel === 'reference' || refSection ? ' on' : ''}`} title="Reference: cheat sheets, Q&A, checklists" onClick={() => setPanel(p => (p === 'reference' ? null : 'reference'))}><Icon name="book" size={15} /></button>
+            <button className={`p-icon${panel === 'reference' || refSection ? ' on' : ''}`} {...iconHint('Reference', 'Opens your cheat sheets, Q&A and checklists.')} onClick={() => setPanel(p => (p === 'reference' ? null : 'reference'))}><Icon name="book" size={15} /></button>
           )}
         </div>
         <div className="p-modes" role="tablist" aria-label="Display mode">
-          {MODES.map(m => <button key={m.k} role="tab" aria-selected={pp.mode === m.k} className={pp.mode === m.k ? 'on' : ''} title={m.tip} onClick={() => setMode(m.k)}>{m.label}</button>)}
+          {MODES.map(m => <button key={m.k} role="tab" aria-selected={pp.mode === m.k} className={pp.mode === m.k ? 'on' : ''} {...hint(m.label, `${m.tip}.`)} onClick={() => setMode(m.k)}>{m.label}</button>)}
         </div>
         {densitySeg()}
       </div>
@@ -639,24 +643,24 @@ export function Prompter() {
       <VoiceStrip voice={voice} show={pp.showHeard} nextKey={prettyAccel(sc.next)} hasNext={!!next} pauseKey={prettyAccel(sc.togglePause)} />
       {scrolling && (
         <div className={`p-scroll${holdReason ? ' held' : ''}`}>
-          <button className="p-icon" onClick={togglePause} title={`${scrollPaused ? 'Resume' : 'Pause'} (${prettyAccel(sc.togglePause)})`}><Icon name={scrollPaused ? 'play' : 'pause'} size={13} /></button>
+          <button className="p-icon" onClick={togglePause} {...iconHint(scrollPaused ? 'Resume' : 'Pause', `${scrollPaused ? 'Starts' : 'Stops'} the script scrolling (${prettyAccel(sc.togglePause)}).`)}><Icon name={scrollPaused ? 'play' : 'pause'} size={13} /></button>
           <span className="p-scroll-state">{silenceErr ?? holdReason ?? 'Auto-scrolling'}</span>
-          <button className="p-icon" onClick={() => setSpeed(-4)} title="Slower"><Icon name="minus" size={12} /></button>
+          <button className="p-icon" onClick={() => setSpeed(-4)} {...iconHint('Slower', 'Slows down auto-scroll.')}><Icon name="minus" size={12} /></button>
           <b>{pp.autoScrollSpeed}</b>
-          <button className="p-icon" onClick={() => setSpeed(4)} title="Faster"><Icon name="plus" size={12} /></button>
+          <button className="p-icon" onClick={() => setSpeed(4)} {...iconHint('Faster', 'Speeds up auto-scroll.')}><Icon name="plus" size={12} /></button>
         </div>
       )}
       <div className="p-foot">
-        <button className="p-btn" onClick={prevSection} disabled={cur === 0} title="Previous section"><Icon name="chevronLeft" size={15} />Prev</button>
-        <button className="p-icon" onClick={back} disabled={!session.history.length} title="Return to the section you were on before"><Icon name="history" size={15} /></button>
-        <button className={`p-icon${isDone ? ' on done' : ''}`} onClick={toggleComplete} title={isDone ? 'Mark as not complete' : 'Mark section as complete'}><Icon name="check" size={15} /></button>
-        <button className={`p-icon${scrolling ? ' on' : ''}`} onClick={() => { if (!scrolling) { voice.stop(); setScrollPaused(false); } setScrolling(s => !s); }} title={scrolling ? 'Turn auto-scroll off' : `Start auto-scroll (${pp.autoScrollSpeed} px/s)`}><Icon name="scroll" size={15} /></button>
+        <button className="p-btn" onClick={prevSection} disabled={cur === 0} {...hint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)}><Icon name="chevronLeft" size={15} />Prev</button>
+        <button className="p-icon" onClick={back} disabled={!session.history.length} {...iconHint('Go back', 'Returns to the section you were on before.')}><Icon name="history" size={15} /></button>
+        <button className={`p-icon${isDone ? ' on done' : ''}`} onClick={toggleComplete} {...iconHint(isDone ? 'Mark as not done' : 'Mark as done', isDone ? 'Removes the tick from this section.' : 'Ticks this section off in the progress bar.')}><Icon name="check" size={15} /></button>
+        <button className={`p-icon${scrolling ? ' on' : ''}`} onClick={() => { if (!scrolling) { voice.stop(); setScrollPaused(false); } setScrolling(s => !s); }} {...iconHint(scrolling ? 'Stop auto-scroll' : 'Auto-scroll', scrolling ? 'Stops the script scrolling by itself.' : 'Scrolls the script by itself at a steady speed.')}><Icon name="scroll" size={15} /></button>
         <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice}
-          title={voiceOn ? `Stop voice following (${prettyAccel(sc.toggleVoice)})` : `Follow my voice (${prettyAccel(sc.toggleVoice)})`} aria-pressed={voiceOn}>
+          {...iconHint(voiceOn ? 'Stop voice following' : 'Voice following', voiceOn ? `Turns the microphone off (${prettyAccel(sc.toggleVoice)}).` : `Uses your microphone to scroll as you speak (${prettyAccel(sc.toggleVoice)}).`)} aria-pressed={voiceOn}>
           <Icon name={voiceOn ? 'mic' : 'micOff'} size={15} />
         </button>
         <span className="p-spacer" />
-        <button className={`p-btn primary${voice.nearEnd && next ? ' nudge' : ''}`} onClick={nextSection} disabled={!next} title={next ? `Next: ${next.title}` : 'This is the last section'}>
+        <button className={`p-btn primary${voice.nearEnd && next ? ' nudge' : ''}`} onClick={nextSection} disabled={!next} {...hint('Next section', next ? `Goes to “${next.title}” (${prettyAccel(sc.next)}).` : 'This is the last section.')}>
           <span className="p-next-label">{next ? next.title : 'Last section'}</span><Icon name="chevronRight" size={15} />
         </button>
       </div>
@@ -691,7 +695,7 @@ export function Prompter() {
       {panel === 'voice' && <VoiceConsent onCancel={() => setPanel(null)} onStart={() => { savePrompter(p => { p.prompter.voiceConsent = true; }); setPanel(null); setScrolling(false); voice.start(); }} />}
       {panel === 'display' && (
         <Panel onClose={() => setPanel(null)} title="Display">
-          <div className="p-ctl"><span>Text size</span><button className="p-icon" onClick={() => setFont(-2)} title={prettyAccel(sc.fontDown)}><Icon name="minus" size={13} /></button><b>{pp.fontSize}</b><button className="p-icon" onClick={() => setFont(2)} title={prettyAccel(sc.fontUp)}><Icon name="plus" size={13} /></button></div>
+          <div className="p-ctl"><span>Text size</span><button className="p-icon" onClick={() => setFont(-2)} {...iconHint('Smaller text', `Makes the script text smaller (${prettyAccel(sc.fontDown)}).`)}><Icon name="minus" size={13} /></button><b>{pp.fontSize}</b><button className="p-icon" onClick={() => setFont(2)} {...iconHint('Larger text', `Makes the script text larger (${prettyAccel(sc.fontUp)}).`)}><Icon name="plus" size={13} /></button></div>
           <RangeCtl label="Line spacing" min={1.2} max={2.2} step={0.05} value={pp.lineHeight} fmt={v => v.toFixed(2)} onChange={v => savePrompter(p => { p.prompter.lineHeight = v; })} />
           <RangeCtl label="Background" min={30} max={100} step={1} value={Math.round(pp.opacity * 100)} fmt={v => `${v}%`} onChange={v => savePrompter(p => { p.prompter.opacity = v / 100; })} />
           <RangeCtl label="Scroll speed" min={5} max={120} step={1} value={pp.autoScrollSpeed} fmt={v => `${v}`} onChange={v => savePrompter(p => { p.prompter.autoScrollSpeed = v; })} />
@@ -714,7 +718,7 @@ function VoiceStrip({ voice, show, nextKey, hasNext, pauseKey }: { voice: Return
   if (voice.state === 'off') return null;
   if (voice.state === 'listening' && voice.paused) return (
     <div className="p-voice paused">
-      <button className="p-icon" onClick={() => voice.setPaused(false)} title="Resume following"><Icon name="play" size={13} /></button>
+      <button className="p-icon" onClick={() => voice.setPaused(false)} {...iconHint('Resume', 'Undercue follows your voice again.')}><Icon name="play" size={13} /></button>
       <span>Paused. Undercue is not following you{pauseKey ? ` (${pauseKey} to resume)` : ''}</span>
     </div>
   );
@@ -728,7 +732,7 @@ function VoiceStrip({ voice, show, nextKey, hasNext, pauseKey }: { voice: Return
         : voice.offScript
           ? <span className="p-heard">Off script. Holding your place until you return to it</span>
           : <span className="p-heard">{show ? (voice.heard.length ? voice.heard.join(' ') : 'Listening…') : 'Listening'}</span>}
-      {voice.wpm > 0 && <span className="p-pace" title="Your speaking pace through the script (words per minute)">{voice.wpm} wpm</span>}
+      {voice.wpm > 0 && <span className="p-pace" {...hint('Speaking pace', 'How fast you are going through the script, in words per minute.')}>{voice.wpm} wpm</span>}
     </div>
   );
 }
@@ -788,7 +792,7 @@ function firstLine(html: string): string | null {
 function Panel({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="p-panel" role="dialog" aria-label={title}>
-      <div className="p-panel-head"><span>{title}</span><button className="p-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={13} /></button></div>
+      <div className="p-panel-head"><span>{title}</span><button className="p-icon" onClick={onClose} {...iconHint('Close', 'Closes this panel.')}><Icon name="close" size={13} /></button></div>
       <div className="p-panel-body">{children}</div>
     </div>
   );
@@ -817,7 +821,7 @@ const CAPTURE: Record<CaptureStatus, { cls: string; short: string; text: string 
 
 function CaptureChip({ status, small }: { status: CaptureStatus; small?: boolean }) {
   const c = CAPTURE[status];
-  return <span className={`p-cap ${c.cls}${small ? ' small' : ''}`} title={c.text}><Icon name={status === 'excluded' ? 'shieldCheck' : 'shield'} size={12} />{!small && c.short}</span>;
+  return <span className={`p-cap ${c.cls}${small ? ' small' : ''}`} {...hint(`Screen capture: ${c.short}`, c.text)}><Icon name={status === 'excluded' ? 'shieldCheck' : 'shield'} size={12} />{!small && c.short}</span>;
 }
 const CaptureText = ({ status }: { status: CaptureStatus }) => <>{CAPTURE[status].text}</>;
 

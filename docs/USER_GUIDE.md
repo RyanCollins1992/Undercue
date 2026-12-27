@@ -100,6 +100,8 @@ For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md
 
 These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts. They also avoid Ctrl+Alt+vowels, which type á é í ó ú on UK and Irish keyboards, and Ctrl+Alt+arrows, which rotate the screen on some Intel graphics drivers. When the teleprompter itself has focus, ← → ↑ ↓, PgUp/PgDn and + / − also work.
 
+**What does this button do?** Rest the mouse on an icon button for a moment, or move to it with **Tab**, to see its name, what it does and its shortcut if it has one. A hint goes away by itself after 10 seconds. Hints don't appear while click-through is on, because the mouse goes to the app behind.
+
 ## 5. Library
 
 On a script card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and stored PDF) and Delete (asks first).

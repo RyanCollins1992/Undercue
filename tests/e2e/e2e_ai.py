@@ -44,7 +44,7 @@ try:
     demo_file = glob.glob(f'{DATA}/demos/*/demo.json')[0]
     before = [s for s in json.load(open(demo_file))['sections'] if s['title'] == title][0]
 
-    click(d, d.find_element(By.CSS_SELECTOR, '[title^="AI assistant"]')); wait(d, '.ai-tasks')
+    click(d, d.find_element(By.CSS_SELECTOR, '[aria-label="AI assistant"]')); wait(d, '.ai-tasks')
     if SHOTS: d.save_screenshot(f'{SHOTS}/40-ai-choose.png')
     click(d, btn(d, 'Write it'))
     wait(d, '.ai-paras', 30); time.sleep(0.5)
@@ -78,7 +78,7 @@ try:
     check('local AI log written without text', len(log) >= 2 and not any('sent' in e or 'received' in e for e in log), [list(e.keys()) for e in log])
     check('accepted decision logged', any(e.get('accepted') is True for e in log))
     # discard path: nothing changes
-    click(d, d.find_element(By.CSS_SELECTOR, '[title^="AI assistant"]')); wait(d, '.ai-tasks'); click(d, btn(d, 'Write it')); wait(d, '.ai-paras', 30)
+    click(d, d.find_element(By.CSS_SELECTOR, '[aria-label="AI assistant"]')); wait(d, '.ai-tasks'); click(d, btn(d, 'Write it')); wait(d, '.ai-paras', 30)
     click(d, btn(d, 'Discard')); time.sleep(1.5)
     still = [s for s in json.load(open(demo_file))['sections'] if s['title'] == title][0]
     check('discard leaves the script unchanged', still['script'] == before['script'])

@@ -79,7 +79,7 @@ try:
     title=d.execute_script("return document.querySelector('.p-title.big')?.textContent")
     first=title
     check('prompter shows first section', bool(title), title)
-    cap=d.find_element(By.CSS_SELECTOR,'.p-cap').get_attribute('title')
+    cap=d.find_element(By.CSS_SELECTOR,'.p-cap').get_attribute('data-hint-text')
     check('capture status reported honestly on Linux', 'only available in the Windows' in cap, cap[:60])
     d.find_element(By.CSS_SELECTOR,'.p-btn.primary').click(); time.sleep(0.4)
     title=d.execute_script("return document.querySelector('.p-title.big')?.textContent")
@@ -91,7 +91,7 @@ try:
     prefs=json.load(open(DATA+'/prefs.json'))
     check('session progress persisted', prefs['sessions'][demo_id]['current']==1 and len(prefs['sessions'][demo_id]['completed'])==1, prefs['sessions'][demo_id])
     # collapse to compact
-    d.find_element(By.CSS_SELECTOR,'[title="Collapse to compact"]').click(); time.sleep(1.5)
+    d.find_element(By.CSS_SELECTOR,'[aria-label="Collapse"]').click(); time.sleep(1.5)
     check('compact mode renders', len(d.find_elements(By.CSS_SELECTOR,'.prompter.is-compact'))==1)
     prefs=json.load(open(DATA+'/prefs.json'))
     print('window rect (Xvfb has no window manager, sizes may be 0):', prefs['prompter'].get('expandedRect'))
@@ -123,7 +123,7 @@ try:
     check('script view choice saved', json.load(open(DATA+'/prefs.json'))['prompter']['density']=='keywords')
     d.execute_script("[...document.querySelectorAll('.p-modes.density button')].find(b=>b.textContent==='Full').click()"); time.sleep(0.4)
     # layout panel
-    d.execute_script("document.querySelector('[title=\"Meeting layout and privacy\"]').click()"); time.sleep(0.4)
+    d.execute_script("document.querySelector('[aria-label=\"Meeting layout\"]').click()"); time.sleep(0.4)
     check('meeting layout panel: webcam presets and microphone choice', len(d.find_elements(By.XPATH,"//div[contains(@class,'p-panel')]//button[.='Centre']"))==1 and len(d.find_elements(By.CSS_SELECTOR,'.p-panel select'))>=1)
     d.execute_script("document.querySelector('.p-panel [aria-label=Close]').click()")
     # panic hide from the main window's fallback button, then restore
@@ -147,7 +147,7 @@ try:
     while time.time()<end and len(d.window_handles)<2: time.sleep(0.3)
     d.switch_to.window([h for h in d.window_handles if h!=main][0])
     wait(d,'.prompter.is-meeting',20); time.sleep(2)
-    d.execute_script("document.querySelector('[title=\"Meeting layout and privacy\"]').click()"); time.sleep(0.4)
+    d.execute_script("document.querySelector('[aria-label=\"Meeting layout\"]').click()"); time.sleep(0.4)
     warn=d.execute_script("return [...document.querySelectorAll('.p-note.warn')].map(e=>e.textContent).join(' | ')")
     check('reopened Meeting Mode registers its hotkeys again (no "in use" warning)', 'Not available' not in warn, warn[:120])
     d.switch_to.window(main)
