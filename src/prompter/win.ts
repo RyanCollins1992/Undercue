@@ -126,7 +126,6 @@ export async function onMoveOrResize(cb: () => void): Promise<() => void> {
 }
 
 export const showWindow = async () => { if (isTauri()) { await win().show(); await win().setAlwaysOnTop(true); } };
-export const hideWindow = async () => { if (isTauri()) await win().hide(); };
 export const isVisible = async () => (isTauri() ? win().isVisible() : true);
 export const closeWindow = async () => { if (isTauri()) await win().close(); else window.close(); };
 export const setResizable = async (v: boolean) => { if (isTauri()) await win().setResizable(v); };

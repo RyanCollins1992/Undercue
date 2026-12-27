@@ -44,10 +44,13 @@ Tauri grants each window only the permissions listed in `src-tauri/capabilities/
 This limits what a fault in the teleprompter page could do, but doesn't remove every risk:
 
 - The settings file is shared. The teleprompter can change any setting, including the AI address (which must still be on this computer), and the file contains the ids of scripts already presented.
-- Tauri's own window, tray and hotkey functions aren't limited to the window that calls them. A fault in the teleprompter page could still close the main window, which quits Undercue, or remove the tray icon or the hotkeys.
+- Tauri's own functions aren't limited to the window that calls them. The teleprompter is granted only the ones its page uses, which leaves out the tray icon, menus, creating or destroying windows and clearing all hotkeys. It still needs to close and move windows, so a fault in the page could close the main window, which quits Undercue, or move it off the screen.
+- The teleprompter registers and releases its own hotkeys, and Tauri doesn't limit which. A fault in the page could release a safety hotkey, which may then stay released until the PC wakes, one of the two safety shortcuts is changed or Undercue restarts. Click-through could then be switched on without its hotkey. The main window and the tray menu can still hide the script and turn click-through off. It could also register a key that other programs use.
+- The content policy blocks ordinary network requests, but it doesn't stop a page opening a web address in its own window, which could carry data out.
+- The windows trust each other's messages. A fault in the teleprompter page could make the main window show the wrong safety status.
 
 - **main window:** default core permissions, creating the teleprompter window, listing monitors, show/hide/close and always-on-top, and window events.
-- **teleprompter window:** dragging, resizing, position/size, always-on-top, show/hide/close, monitor list (including primary and current monitor, for Meeting Mode placement), and global-shortcut register/unregister.
+- **teleprompter window:** dragging, resizing, position/size, always-on-top, show/close, monitor list (including primary and current monitor, for Meeting Mode placement), window events, and registering and releasing single global shortcuts.
 - **App commands added for Meeting Mode** (`src-tauri/src/safety.rs`, `capture.rs`): hide/show the teleprompter, switch click-through on/off (refused unless its hotkey is registered), register the two safety hotkeys, and read/re-apply capture protection. They act only on Undercue's own teleprompter window.
 - **AI gateway** (`src-tauri/src/ai.rs`): `ai_models`, `ai_chat` (loopback addresses only, and redirects are refused; both checked by Rust tests), `ai_log` (local log, no text unless you opt in).
 - **custom commands** (Rust): `list_demos`, `load_demo`, `save_demo`, `delete_demo`, `save_source_pdf`, `read_source_pdf`, `copy_source_pdf`, `load_prefs`, `update_prefs`, `data_dir`, `set_capture_exclusion`.

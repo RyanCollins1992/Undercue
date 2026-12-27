@@ -154,6 +154,18 @@ mod tests {
         ("ai_log", true, false),
     ];
 
+    fn request(command: &str) -> InvokeRequest {
+        InvokeRequest {
+            cmd: command.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" }.parse().unwrap(),
+            body: InvokeBody::default(),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        }
+    }
+
     #[test]
     fn each_window_can_call_only_its_own_commands() {
         // The real permissions with a stand-in for the commands: Tauri checks
@@ -171,21 +183,32 @@ mod tests {
                 None => WebviewWindowBuilder::new(&app, label, WebviewUrl::default()).build().unwrap(),
             };
             for (command, main, prompter) in ACCESS {
-                let reply = get_ipc_response(
-                    &window,
-                    InvokeRequest {
-                        cmd: command.into(),
-                        callback: CallbackFn(0),
-                        error: CallbackFn(1),
-                        url: if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" }.parse().unwrap(),
-                        body: InvokeBody::default(),
-                        headers: Default::default(),
-                        invoke_key: INVOKE_KEY.to_string(),
-                    },
-                );
+                let reply = get_ipc_response(&window, request(command));
                 let allowed = (label == "main" && main) || (label == "prompter" && prompter);
                 assert_eq!(reply.is_ok(), allowed, "{command} from the {label} window: {reply:?}");
             }
+        }
+    }
+
+    #[test]
+    fn the_teleprompter_is_refused_built_in_functions_it_does_not_use() {
+        let app = mock_builder().build(super::context()).unwrap();
+        let window = WebviewWindowBuilder::new(&app, "prompter", WebviewUrl::default()).build().unwrap();
+        for command in [
+            "plugin:tray|remove_by_id",
+            "plugin:tray|set_visible",
+            "plugin:menu|new",
+            "plugin:global-shortcut|unregister_all",
+            "plugin:window|hide",
+            "plugin:window|destroy",
+            "plugin:webview|create_webview_window",
+        ] {
+            let error = get_ipc_response(&window, request(command)).unwrap_err().to_string();
+            assert!(error.contains("not allowed") && !error.contains("not found"), "{command}: {error}");
+        }
+        for command in ["plugin:window|start_dragging", "plugin:window|is_visible", "plugin:window|scale_factor"] {
+            let reply = get_ipc_response(&window, request(command));
+            assert!(reply.is_ok(), "{command}: {reply:?}");
         }
     }
 
