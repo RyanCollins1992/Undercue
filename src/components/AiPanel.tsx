@@ -11,6 +11,7 @@ import { suspiciousItems } from '../lib/ai/guard';
 import { runTask, paragraphsToHtml, type Proposal } from '../lib/ai/assistant';
 import { aiLog, localProvider } from '../lib/ai/local';
 import type { AiTask } from '../lib/ai/types';
+import { hint } from '../lib/hints';
 import { Modal } from './Dialogs';
 import { Icon } from './Icon';
 
@@ -117,7 +118,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
             {stage.k === 'error' && <div className="flag warn"><Icon name="alert" size={15} /><span>{stage.message}</span></div>}
             <div className="modal-actions">
               <button className="btn ghost" onClick={close}>Cancel</button>
-              <button className="btn primary" onClick={run} disabled={!items.length}><Icon name="sparkle" size={14} />{ai.mode === 'copy' ? 'Get prompt' : 'Write it'}</button>
+              <button className="btn primary" {...hint(ai.mode === 'copy' ? 'Get prompt' : 'Write it', ai.mode === 'copy' ? 'Makes a prompt from your notes for you to copy.' : 'Asks the AI model on this computer for wording. You review it before it is used.')} onClick={run} disabled={!items.length}><Icon name="sparkle" size={14} />{ai.mode === 'copy' ? 'Get prompt' : 'Write it'}</button>
             </div>
           </>
         )}
@@ -130,7 +131,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
           <>
             <p className="small">1. Copy this prompt into an AI tool your company approves. Don’t paste confidential material into tools that aren’t approved.</p>
             <textarea className="ai-text" readOnly value={copyText} rows={7} onFocus={e => e.target.select()} />
-            <button className="btn small ghost" onClick={async () => { await navigator.clipboard.writeText(copyText).catch(() => {}); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={13} />{copied ? 'Copied' : 'Copy prompt'}</button>
+            <button className="btn small ghost" {...hint('Copy prompt', 'Copies this text so you can paste it into an AI tool.')} onClick={async () => { await navigator.clipboard.writeText(copyText).catch(() => {}); setCopied(true); }}><Icon name={copied ? 'check' : 'copy'} size={13} />{copied ? 'Copied' : 'Copy prompt'}</button>
             <p className="small">2. Paste its reply here. Undercue checks it against your notes before you use it.</p>
             <textarea className="ai-text" rows={6} value={pasted} onChange={e => setPasted(e.target.value)} placeholder='{"paragraphs": [...]} or plain text' />
             <div className="modal-actions">
@@ -163,7 +164,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
             </div>
             <div className="modal-actions">
               <button className="btn ghost" onClick={discard}>Discard</button>
-              <button className="btn ghost" onClick={() => setStage({ k: 'choose' })}><Icon name="refresh" size={13} />Try again</button>
+              <button className="btn ghost" {...hint('Try again', 'Goes back so you can ask for new wording.')} onClick={() => setStage({ k: 'choose' })}><Icon name="refresh" size={13} />Try again</button>
               {task === 'speakable' && <button className="btn ghost" onClick={() => apply('append')} disabled={!keep.some(Boolean)}>Add to end of script</button>}
               <button className="btn primary" onClick={() => apply('replace')} disabled={!keep.some(Boolean)}>{task === 'speakable' ? 'Replace script' : 'Use as transition'}</button>
             </div>

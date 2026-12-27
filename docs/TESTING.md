@@ -25,6 +25,7 @@ GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Wind
 | Keyboard focus (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | After showing the teleprompter or switching click-through, the focus goes back only when the teleprompter took it from another program's window; never when the presenter was in Undercue, nothing changed, or another window came to the front |
 | Tray menu (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Each tray menu item runs its own action (hide/show, turn off click-through, open Undercue, quit); unknown or slightly different ids do nothing; ids and actions are unique and every action is offered; the two safety items come first and Quit is last |
 | Monitors and scaling (unit) | `npm test` | A fake desktop that rescales windows like Windows does: a saved place on a monitor with another scale keeps its size, both ways; Meeting Mode opens at the right size at 150%; an unplugged monitor sends the window to the main display; a window is brought back only after three checks in the same place with nothing showing, never while dragged, minimised, parked at a screen edge, or if its monitor returns in time; it always ends up on screen, even if no place was ever saved |
+| Hover hints (unit) | `npm test` | Every button that is only an icon has a name and an explanation; buttons with an icon and words have a hint, except menu and list entries; the teleprompter never uses the browser's own hints; a hint stays inside the window, going above the control when there is no room below |
 | Safety checks (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | A working hotkey is left alone; one another app had taken is retried until it works; after waking, both are released and registered afresh; a long gap between checks counts as waking; the window is raised only if it is showing and has lost always-on-top or the PC just woke |
 | Capture-status decisions (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every combination of wanted/not wanted, current status and result: protection is applied again only when it is wanted and the status is "off" or "failed"; "Protected", "Masked", "Limited" and "Unsupported" are left alone; a notice is raised only when the status actually changed. On Windows, each display-affinity value maps to the right status and "Protected" carries no error code |
 | Settings changes (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | JSON merge patch matches every RFC 7396 example; two threads changing different settings 50 times each keep every last change; the previous settings are kept as a backup; a damaged file is copied aside and replaced by the backup, or by the defaults when there is none (including a file that is valid JSON but not an object); a missing file is not an error |
@@ -71,6 +72,15 @@ Windows 11 Pro 26H2, debug build with its own data folder. The pages were driven
 - **From the teleprompter page:** all 11 commands it isn't allowed were refused, including deleting and overwriting the open script, which was unchanged on disk.
 - **From the main window:** reading the capture status, which only the teleprompter needs, was refused.
 - Not tested: importing a PDF, editing in the real app, a real AI model, and a release build. The Rust test covers the permissions these need.
+
+## Results from the hover hints test
+
+The real app was run with its own empty data folder, and the mouse was imitated inside each page, not on the desktop.
+
+- **Icon buttons:** each one in view showed its name and explanation inside the window, in Meeting Mode, the full and compact teleprompter, the library, Settings and the editor, including buttons that were greyed out. A few were missed in single passes when the real mouse crossed the window.
+- **Staying put:** a hint on the progress bar stays steady while the timer runs, and goes away after 10 seconds.
+- **Panic hide:** the hint was removed with the script.
+- Not tested: the icons in the AI assistant window, keyboard focus, and whether the hint is left out of a real screen share.
 
 ## Results from the Meeting Mode session
 

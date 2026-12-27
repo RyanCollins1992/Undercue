@@ -1,6 +1,7 @@
 // Minimal promise-based dialogs (confirm / prompt) and a progress overlay.
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { iconHint } from '../lib/hints';
 
 interface ConfirmOpts { title: string; body?: ReactNode; confirmLabel?: string; danger?: boolean; checkbox?: string }
 interface PromptOpts { title: string; label?: string; initial?: string; confirmLabel?: string }
@@ -53,7 +54,7 @@ export function Modal({ title, children, onClose, wide }: { title: string; child
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+          <button className="icon-btn" onClick={onClose} {...iconHint('Close', 'Closes this window. You can also press Esc.')}><Icon name="close" /></button>
         </div>
         {children}
       </div>

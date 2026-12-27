@@ -4,6 +4,7 @@ import { blankDemo, DEFAULT_PREFS, runSections, uid } from './model';
 import { store } from './lib/store';
 import { subscribe, send } from './lib/events';
 import { prefsNoticeText, updatePrefs } from './lib/prefs';
+import { hint, iconHint } from './lib/hints';
 import { onceUntilFixed, scriptProblemText } from './lib/library';
 import { closePrompter, openPrompter } from './lib/prompterWindow';
 import { NO_SAFETY, onSafety, prompterVisibility, registerSafetyShortcuts, safetyState, setClickThrough, type SafetyState } from './lib/safety';
@@ -204,11 +205,11 @@ function Shell() {
           <span>Undercue</span>
         </button>
         <div className="topbar-spacer" />
-        <button className="icon-btn" title={prefs.theme === 'dark' ? 'Light theme' : 'Dark theme'}
+        <button className="icon-btn" {...iconHint(prefs.theme === 'dark' ? 'Light theme' : 'Dark theme', `Switches Undercue to ${prefs.theme === 'dark' ? 'light' : 'dark'} colours.`)}
           onClick={async () => setPrefs(await updatePrefs(p => { p.theme = p.theme === 'dark' ? 'light' : 'dark'; }))}>
           <Icon name={prefs.theme === 'dark' ? 'sun' : 'moon'} />
         </button>
-        <button className="icon-btn" title="Settings" onClick={() => setSettings(true)}><Icon name="settings" /></button>
+        <button className="icon-btn" {...iconHint('Settings', 'Text size, keyboard shortcuts, screen-sharing privacy and the AI assistant.')} onClick={() => setSettings(true)}><Icon name="settings" /></button>
       </header>
 
       {safety.open && (
@@ -220,7 +221,7 @@ function Shell() {
           <div className="topbar-spacer" />
           {safety.clickThrough && <button className="btn small" onClick={() => setClickThrough(false).catch(() => {})}>Turn off click-through</button>}
           <button className="btn small" onClick={() => prompterVisibility(safety.visible ? 'hide' : 'show').catch(() => {})}
-            title={safety.panicRegistered ? `Shortcut: ${prettyAccel(prefs.shortcuts.toggleVisible)}` : 'The hide/show shortcut is not available; use this button'}>
+            {...hint(safety.visible ? 'Hide' : 'Show', `${safety.visible ? 'Hides the teleprompter without closing it.' : 'Shows the teleprompter again.'} ${safety.panicRegistered ? `Shortcut: ${prettyAccel(prefs.shortcuts.toggleVisible)}.` : 'The hide/show shortcut is not available, so use this button.'}`)}>
             <Icon name={safety.visible ? 'eyeOff' : 'eye'} size={13} />{safety.visible ? 'Hide' : 'Show'}
           </button>
           <button className="btn small ghost" onClick={() => closePrompter().catch(() => {})}>End</button>

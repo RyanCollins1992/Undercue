@@ -8,6 +8,7 @@ import { EditorContent, useEditor, useEditorState, generateHTML, type Editor } f
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import { Icon, type IconName } from './Icon';
+import { iconHint } from '../lib/hints';
 
 export const editorExtensions = [
   StarterKit.configure({
@@ -85,8 +86,8 @@ function Toolbar({ editor }: { editor: Editor }) {
       undo: e.can().undo(), redo: e.can().redo(),
     }),
   });
-  const btn = (icon: IconName, title: string, active: boolean, run: () => void, disabled = false) => (
-    <button type="button" className={`tb${active ? ' on' : ''}`} title={title} aria-label={title} aria-pressed={active}
+  const btn = (icon: IconName, name: string, does: string, active: boolean, run: () => void, disabled = false) => (
+    <button type="button" className={`tb${active ? ' on' : ''}`} {...iconHint(name, does)} aria-pressed={active}
       disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={run}>
       <Icon name={icon} size={15} />
     </button>
@@ -94,17 +95,17 @@ function Toolbar({ editor }: { editor: Editor }) {
   const c = () => editor.chain().focus();
   return (
     <div className="toolbar" role="toolbar">
-      {btn('bold', 'Bold (Ctrl+B)', s.bold, () => c().toggleBold().run())}
-      {btn('italic', 'Italic (Ctrl+I)', s.italic, () => c().toggleItalic().run())}
-      {btn('highlight', 'Highlight important phrase (Ctrl+Shift+H)', s.mark, () => c().toggleHighlight().run())}
+      {btn('bold', 'Bold', 'Makes the selected words bold (Ctrl+B).', s.bold, () => c().toggleBold().run())}
+      {btn('italic', 'Italic', 'Makes the selected words italic (Ctrl+I).', s.italic, () => c().toggleItalic().run())}
+      {btn('highlight', 'Highlight', 'Marks an important phrase so it stands out while you speak (Ctrl+Shift+H).', s.mark, () => c().toggleHighlight().run())}
       <span className="tb-sep" />
-      {btn('heading', 'Heading', s.h2, () => c().toggleHeading({ level: 2 }).run())}
-      {btn('cue', 'Action cue — an on-screen step inside the script', s.cue, () => c().toggleHeading({ level: 3 }).run())}
-      {btn('list', 'Bullet list', s.ul, () => c().toggleBulletList().run())}
-      {btn('listOrdered', 'Numbered list', s.ol, () => c().toggleOrderedList().run())}
+      {btn('heading', 'Heading', 'Turns this line into a heading.', s.h2, () => c().toggleHeading({ level: 2 }).run())}
+      {btn('cue', 'Action cue', 'Marks this line as something to do on screen, not to say.', s.cue, () => c().toggleHeading({ level: 3 }).run())}
+      {btn('list', 'Bullet list', 'Starts or ends a list with bullets.', s.ul, () => c().toggleBulletList().run())}
+      {btn('listOrdered', 'Numbered list', 'Starts or ends a numbered list.', s.ol, () => c().toggleOrderedList().run())}
       <span className="tb-sep" />
-      {btn('undo', 'Undo (Ctrl+Z)', false, () => c().undo().run(), !s.undo)}
-      {btn('redo', 'Redo (Ctrl+Y)', false, () => c().redo().run(), !s.redo)}
+      {btn('undo', 'Undo', 'Takes back your last change here (Ctrl+Z).', false, () => c().undo().run(), !s.undo)}
+      {btn('redo', 'Redo', 'Puts back the change you just undid (Ctrl+Y).', false, () => c().redo().run(), !s.redo)}
     </div>
   );
 }

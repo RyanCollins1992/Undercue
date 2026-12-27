@@ -7,6 +7,7 @@ import type { AppActions } from '../App';
 import { errMsg } from '../App';
 import { useDialogs } from '../components/Dialogs';
 import { Icon } from '../components/Icon';
+import { hint, iconHint } from '../lib/hints';
 import { RichEditor, type RichEditorHandle } from '../components/RichEditor';
 import { SectionView } from '../components/SectionView';
 import { AiPanel } from '../components/AiPanel';
@@ -173,7 +174,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   return (
     <div className="editor">
       <div className="editor-head">
-        <button className="icon-btn" onClick={async () => { await flush(); onBack(); }} aria-label="Back to library"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={async () => { await flush(); onBack(); }} {...iconHint('Back to library', 'Saves this script and returns to your list of scripts.')}><Icon name="back" /></button>
         <input className="title-input" value={demo.name} aria-label="Script name" maxLength={200}
           onChange={e => update(d => ({ ...d, name: e.target.value }))}
           onBlur={() => { if (!demo.name.trim()) update(d => ({ ...d, name: 'Untitled script' })); }} />
@@ -181,18 +182,18 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
         <div className="topbar-spacer" />
         <SourceMenu demo={demo} onReplace={replacePdf} onReprocess={() => reprocess()} />
         <div className="seg" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={!preview} className={!preview ? 'on' : ''} onClick={() => setPreview(false)}><Icon name="edit" size={14} />Edit</button>
-          <button role="tab" aria-selected={preview} className={preview ? 'on' : ''} onClick={async () => { await flush(); setPreview(true); }}><Icon name="eye" size={14} />Preview</button>
+          <button role="tab" aria-selected={!preview} className={!preview ? 'on' : ''} {...hint('Edit', 'Change the wording of this script.')} onClick={() => setPreview(false)}><Icon name="edit" size={14} />Edit</button>
+          <button role="tab" aria-selected={preview} className={preview ? 'on' : ''} {...hint('Preview', 'Read the whole script as it will be presented.')} onClick={async () => { await flush(); setPreview(true); }}><Icon name="eye" size={14} />Preview</button>
         </div>
-        <button className="btn" onClick={async () => { await flush(); actions.start(demo); }}><Icon name="play" size={14} />Teleprompter</button>
-        <button className="btn primary" onClick={async () => { await flush(); actions.startMeeting(demo); }}><Icon name="video" size={14} />Meeting mode</button>
+        <button className="btn" {...hint('Teleprompter', 'Opens this script in the full teleprompter.')} onClick={async () => { await flush(); actions.start(demo); }}><Icon name="play" size={14} />Teleprompter</button>
+        <button className="btn primary" {...hint('Meeting mode', 'Compact teleprompter under your webcam. It asks Windows to keep it out of screen sharing.')} onClick={async () => { await flush(); actions.startMeeting(demo); }}><Icon name="video" size={14} />Meeting mode</button>
       </div>
 
       <div className="editor-body">
         <aside className="sidebar">
           <div className="sidebar-head">
             <span>Sections <span className="muted">· {run.length} in run-through</span></span>
-            <button className="icon-btn" onClick={addSection} title="Add section after the selected one"><Icon name="plus" /></button>
+            <button className="icon-btn" onClick={addSection} {...iconHint('Add section', 'Adds an empty section after the selected one.')}><Icon name="plus" /></button>
           </div>
           <ol className="section-list">
             {demo.sections.map((s, i) => {
@@ -206,8 +207,8 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
                   onDragEnd={() => setDragId(null)}
                   className={`${s.id === sel ? 'on' : ''} ${s.kind === 'reference' ? 'ref' : ''} ${dragId === s.id ? 'dragging' : ''}`}>
                   <button onClick={() => { setSel(s.id); setPreview(false); }}>
-                    <span className="grip" aria-hidden="true"><Icon name="grip" size={14} /></span>
-                    <span className="sl-num">{s.kind === 'reference' ? <Icon name="book" size={13} /> : runIdx + 1}</span>
+                    <span className="grip" aria-hidden="true" {...hint('Move section', 'Drag to change the order of the sections.')}><Icon name="grip" size={14} /></span>
+                    <span className="sl-num">{s.kind === 'reference' ? <span {...hint('Reference', 'Kept to hand while you present, but not part of the run-through.')}><Icon name="book" size={13} /></span> : runIdx + 1}</span>
                     <span className="sl-title">{s.title || 'Untitled'}</span>
                     {s.optional && <span className="pill">opt</span>}
                     {warn && <span className="dot warn" title="Needs review" />}
@@ -244,13 +245,13 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
               <div className="section-top">
                 <input className="section-title" value={section.title} onChange={e => setSection({ title: e.target.value })} aria-label="Section title" placeholder="Section title" />
                 <div className="section-tools">
-                  <button className="icon-btn" title="Move up" disabled={idx === 0} onClick={() => move(idx, idx - 1)}><Icon name="chevronUp" /></button>
-                  <button className="icon-btn" title="Move down" disabled={idx === demo.sections.length - 1} onClick={() => move(idx, idx + 1)}><Icon name="chevronDown" /></button>
-                  <button className="icon-btn" title="Merge with next section" disabled={idx === demo.sections.length - 1} onClick={mergeNext}><Icon name="merge" /></button>
-                  <button className="icon-btn" title="Split at the cursor in the speaking script" onClick={split}><Icon name="split" /></button>
-                  <button className="icon-btn" title={prefs.ai.mode === 'off' ? 'AI assistant (turn it on in Settings)' : 'AI assistant: write or improve wording from your notes'}
+                  <button className="icon-btn" {...iconHint('Move up', 'Moves this section one place earlier.')} disabled={idx === 0} onClick={() => move(idx, idx - 1)}><Icon name="chevronUp" /></button>
+                  <button className="icon-btn" {...iconHint('Move down', 'Moves this section one place later.')} disabled={idx === demo.sections.length - 1} onClick={() => move(idx, idx + 1)}><Icon name="chevronDown" /></button>
+                  <button className="icon-btn" {...iconHint('Merge', 'Joins this section with the next one. All text is kept.')} disabled={idx === demo.sections.length - 1} onClick={mergeNext}><Icon name="merge" /></button>
+                  <button className="icon-btn" {...iconHint('Split', 'Cuts this section in two at the cursor in the speaking script.')} onClick={split}><Icon name="split" /></button>
+                  <button className="icon-btn" {...iconHint('AI assistant', prefs.ai.mode === 'off' ? 'Suggests wording from your notes. It is off; click to turn it on in Settings.' : 'Suggests wording from your notes. Nothing changes until you accept it.')}
                     onClick={() => (prefs.ai.mode === 'off' ? onOpenSettings() : setAiOpen(true))}><Icon name="sparkle" /></button>
-                  <button className="icon-btn danger" title="Delete section" onClick={deleteSection}><Icon name="trash" /></button>
+                  <button className="icon-btn danger" {...iconHint('Delete section', 'Removes this section from the script. It asks you first.')} onClick={deleteSection}><Icon name="trash" /></button>
                 </div>
               </div>
               <div className="section-meta">
@@ -269,7 +270,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
               {aiUndo && aiUndo.sectionId === section.id && (
                 <div className="ai-undo"><Icon name="sparkle" size={14} /><span>AI wording applied to the {aiUndo.field === 'script' ? 'speaking script' : 'transition'}.</span>
                   <button className="btn small ghost" onClick={() => { patchSection(aiUndo.sectionId, { [aiUndo.field]: aiUndo.html } as Partial<Section>, true); setAiUndo(null); }}>Undo</button>
-                  <button className="icon-btn" aria-label="Dismiss" onClick={() => setAiUndo(null)}><Icon name="close" size={14} /></button>
+                  <button className="icon-btn" {...iconHint('Dismiss', 'Closes this message and keeps the AI wording.')} onClick={() => setAiUndo(null)}><Icon name="close" size={14} /></button>
                 </div>
               )}
               {section.flags.length > 0 && (
@@ -316,7 +317,7 @@ function SourceMenu({ demo, onReplace, onReprocess }: { demo: Demo; onReplace: (
   }, [open]);
   return (
     <div className="source-menu" ref={ref}>
-      <button className="btn ghost" onClick={() => setOpen(o => !o)} title="Source PDF">
+      <button className="btn ghost" onClick={() => setOpen(o => !o)} {...hint('Source PDF', demo.source ? 'The PDF this script came from. Replace it or rebuild the script from it.' : 'This script has no PDF. Click to attach one.')}>
         <Icon name="file" size={14} /><span className="truncate">{demo.source?.fileName ?? 'No PDF'}</span><Icon name="chevronDown" size={13} />
       </button>
       {open && (
