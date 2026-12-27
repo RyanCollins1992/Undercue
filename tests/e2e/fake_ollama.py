@@ -15,6 +15,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         with open(LOG, 'a') as f: f.write(json.dumps({'path': self.path, 'headers': dict(self.headers), 'body': req}) + '\n')
+        if self.path == '/api/show': return self._send(200, {'details': {'family': 'phi3'}})  # no remote_host: runs here
+        if self.path != '/v1/chat/completions': return self._send(404, {'error': {'message': 'not found'}})
         user = req['messages'][-1]['content']
         items = re.findall(r'<ITEM id="([SN]\d+)" type="([^"]+)">(.*?)</ITEM>', user)
         paras = []

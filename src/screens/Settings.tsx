@@ -91,7 +91,7 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
       const list = await localProvider(endpoint).listModels();
       setModels(list);
       await set(p => { p.ai.endpoint = endpoint; if (list.length && !list.includes(p.ai.model)) p.ai.model = list.find(m => m.startsWith('phi4-mini')) ?? list[0]; });
-      setStatus(list.length ? { ok: true, msg: `Connected. ${list.length} model${list.length === 1 ? '' : 's'} available.` } : { ok: false, msg: 'Connected, but no models are installed. Run: ollama pull phi4-mini' });
+      setStatus(list.length ? { ok: true, msg: `Connected. ${list.length} model${list.length === 1 ? '' : 's'} available.` } : { ok: false, msg: 'Connected, but no local models are installed. Run: ollama pull phi4-mini' });
     } catch (e) { setModels(null); setStatus({ ok: false, msg: e instanceof Error ? e.message : String(e) }); }
   };
   const MODES: { k: AiMode; label: string }[] = [{ k: 'off', label: 'Off' }, { k: 'local', label: 'Local model' }, { k: 'copy', label: 'Copy prompt' }];
@@ -104,7 +104,7 @@ function AiSettings({ prefs, set }: { prefs: Prefs; set: (fn: (p: Prefs) => void
       {ai.mode === 'off' && <p className="muted small">The assistant can turn a section’s notes into words to say, and suggest transitions. You review every suggestion and a fact check flags anything that is not in your notes. It is off until you choose a mode.</p>}
       {ai.mode === 'local' && (
         <>
-          <p className="muted small">Uses a free model running on this computer through <b>Ollama</b> (installs without admin rights). One-off setup: install Ollama, then run <code>ollama pull phi4-mini</code>. Undercue can only connect to this computer (127.0.0.1); your text never leaves it.</p>
+          <p className="muted small">Uses a free model running on this computer through <b>Ollama</b> (installs without admin rights). One-off setup: install Ollama, then run <code>ollama pull phi4-mini</code>. Undercue connects only to this computer (127.0.0.1) and refuses Ollama’s cloud models, which would send your text to Ollama’s servers.</p>
           <div className="row"><span>Address</span><input className="input" style={{ height: 30 }} value={endpoint} onChange={e => setEndpoint(e.target.value)} onBlur={() => set(p => { p.ai.endpoint = endpoint.trim() || DEFAULT_AI.endpoint; })} />
             <button className="btn small" onClick={check}>Check</button></div>
           <div className="row"><span>Model</span>

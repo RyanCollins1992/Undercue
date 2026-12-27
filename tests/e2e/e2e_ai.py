@@ -51,6 +51,7 @@ try:
     if SHOTS: d.save_screenshot(f'{SHOTS}/41-ai-review.png')
     reqs = [json.loads(l) for l in open(LOG)]
     body = reqs[-1]['body']
+    check('asked where the model runs first, without the script', reqs[-2]['path'] == '/api/show' and list(reqs[-2]['body']) == ['model'], reqs[-2])
     host = {k.lower(): v for k, v in reqs[-1]['headers'].items()}.get('host')
     check('request went to the local endpoint only', host == '127.0.0.1:11434', host)
     check('structured output (JSON schema) requested', body.get('response_format', {}).get('type') == 'json_schema')
