@@ -102,8 +102,13 @@ pub fn run() {
                 _ => {}
             }
         })
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running Undercue");
+}
+
+/// The app's configuration, including what each window may do (capabilities/).
+fn context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
 }
 
 /// Show, restore and focus the main window. Errors are ignored: if the window
@@ -114,5 +119,81 @@ pub(crate) fn focus_main(app: &tauri::AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tauri::ipc::{CallbackFn, InvokeBody};
+    use tauri::test::{get_ipc_response, mock_builder, INVOKE_KEY};
+    use tauri::webview::InvokeRequest;
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+
+    /// Every command, and which windows may call it. The teleprompter can read
+    /// a script but never change, delete or list them, and never reaches the AI.
+    const ACCESS: [(&str, bool, bool); 19] = [
+        // command, main window, teleprompter
+        ("list_demos", true, false),
+        ("load_demo", true, true),
+        ("save_demo", true, false),
+        ("delete_demo", true, false),
+        ("save_source_pdf", true, false),
+        ("read_source_pdf", true, false),
+        ("copy_source_pdf", true, false),
+        ("load_prefs", true, true),
+        ("update_prefs", true, true),
+        ("data_dir", true, false),
+        ("set_capture_exclusion", false, true),
+        ("capture_status", false, true),
+        ("set_safety_shortcuts", true, false),
+        ("prompter_visibility", true, true),
+        ("set_click_through", true, true),
+        ("safety_state", true, true),
+        ("ai_models", true, false),
+        ("ai_chat", true, false),
+        ("ai_log", true, false),
+    ];
+
+    #[test]
+    fn each_window_can_call_only_its_own_commands() {
+        // The real permissions with a stand-in for the commands: Tauri checks
+        // the permission before the command is reached.
+        let app = mock_builder()
+            .invoke_handler(|invoke| {
+                invoke.resolver.resolve("reached");
+                true
+            })
+            .build(super::context())
+            .unwrap();
+        for label in ["main", "prompter", "another"] {
+            let window = match tauri::Manager::get_webview_window(&app, label) {
+                Some(window) => window,
+                None => WebviewWindowBuilder::new(&app, label, WebviewUrl::default()).build().unwrap(),
+            };
+            for (command, main, prompter) in ACCESS {
+                let reply = get_ipc_response(
+                    &window,
+                    InvokeRequest {
+                        cmd: command.into(),
+                        callback: CallbackFn(0),
+                        error: CallbackFn(1),
+                        url: if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" }.parse().unwrap(),
+                        body: InvokeBody::default(),
+                        headers: Default::default(),
+                        invoke_key: INVOKE_KEY.to_string(),
+                    },
+                );
+                let allowed = (label == "main" && main) || (label == "prompter" && prompter);
+                assert_eq!(reply.is_ok(), allowed, "{command} from the {label} window: {reply:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_command_has_a_decision() {
+        let source = include_str!("lib.rs");
+        let handler = source.split("generate_handler![").nth(1).unwrap().split(']').next().unwrap();
+        let commands: Vec<_> = handler.split(',').filter_map(|c| c.trim().split("::").nth(1)).collect();
+        assert_eq!(commands, ACCESS.map(|(command, ..)| command));
     }
 }

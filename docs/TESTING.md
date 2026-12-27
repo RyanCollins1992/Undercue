@@ -21,6 +21,7 @@ GitHub runs the type check, `npm test`, the Rust lint and the Rust tests on Wind
 | Rust | `cargo test --manifest-path src-tauri/Cargo.toml` | Script ids cannot escape the data folder; the AI gateway accepts loopback http addresses only, and refuses a redirect without contacting the address it points to; saving replaces a file whole and leaves no temporary files, even when it fails; eight threads saving the same file at once leave one writer's complete content; the library skips folders with bad names |
 | Damaged scripts (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Every script has a backup from its first save, and a damaged file never replaces it; a cut-short, empty, zero-filled or wrong-shaped file is copied aside and replaced by the backup; a file that disappeared comes back; without a good backup, or when the file can't be read, nothing is changed and the library reports it; a repair does not replace a damaged file until a copy of it is kept; a repair is reported once, and never undoes a save made at the same moment; a deleted script never comes back, even after a blocked delete |
 | Damaged scripts (unit) | `npm test` | The message names a restored script, does not claim a repair that failed, says where one that can't be opened is, and is shown once while the problem lasts |
+| Commands per window (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | With the app's real permissions, every command is tried from the main window, the teleprompter and an unknown window: each can call only its own, so the teleprompter can't save, delete or list scripts or reach the AI. A new command fails the test until someone decides which window may use it |
 | Keyboard focus (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | After showing the teleprompter or switching click-through, the focus goes back only when the teleprompter took it from another program's window; never when the presenter was in Undercue, nothing changed, or another window came to the front |
 | Tray menu (Rust) | `cargo test --manifest-path src-tauri/Cargo.toml` | Each tray menu item runs its own action (hide/show, turn off click-through, open Undercue, quit); unknown or slightly different ids do nothing; ids and actions are unique and every action is offered; the two safety items come first and Quit is last |
 | Monitors and scaling (unit) | `npm test` | A fake desktop that rescales windows like Windows does: a saved place on a monitor with another scale keeps its size, both ways; Meeting Mode opens at the right size at 150%; an unplugged monitor sends the window to the main display; a window is brought back only after three checks in the same place with nothing showing, never while dragged, minimised, parked at a screen edge, or if its monitor returns in time; it always ends up on screen, even if no place was ever saved |
@@ -61,6 +62,15 @@ Windows 11 Pro 26H2, debug build, two monitors at the same scale. The test moved
 - **Moved off every screen:** back under the webcam after 8.5 seconds.
 - **Imitated sleep:** raised above another always-on-top window as soon as it resumed, and both hotkeys were registered.
 - Not tested: real sleep (#20), really unplugging a monitor (#17), monitors at different scales (#16, simulated in unit tests only), and whether 8–12 seconds is long enough for a docked monitor to come back.
+
+## Results from the per-window command test (Stage 9 build)
+
+Windows 11 Pro 26H2, debug build with its own data folder. The pages were driven through WebView2's debugging port, without simulated mouse or keyboard input.
+
+- **Normal use:** the library, Meeting Mode, Next, saved progress, hiding and showing the teleprompter, duplicating a script and Settings all worked, with no refused calls.
+- **From the teleprompter page:** all 11 commands it isn't allowed were refused, including deleting and overwriting the open script, which was unchanged on disk.
+- **From the main window:** reading the capture status, which only the teleprompter needs, was refused.
+- Not tested: importing a PDF, editing in the real app, a real AI model, and a release build. The Rust test covers the permissions these need.
 
 ## Results from the Meeting Mode session
 
