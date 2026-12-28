@@ -157,6 +157,21 @@ describe('Markdown details', () => {
     expect(plain(s.script).split('\n')).toEqual(['Say it with me: love wins.', 'I will never forget that summer.', 'Next, we danced.', 'Speak slowly: breathe.']);
     expect(md('Say: "Hi all."\n\nClick **Go**.').sections[0].actions).toContain('Click');
   });
+  it('a line about the talk, such as "Script: Jane Smith", does not turn it into a plan', () => {
+    for (const about of ['Script: Jane Smith', '**Script:** Jane Smith', '**Script:** Jane Smith\n\n**Narration:** Bob Jones', '**Wording:** second draft', 'Script: "Love Wins" by Jane Smith', '**Script:** “Love Wins”, second draft', '- **Talk track:** Jane']) {
+      const [s] = md(`${about}\n\nFriends, thank you for coming.\n\nOpen your hearts tonight.\n\nRemember this day.`).sections;
+      expect(plain(s.script).replaceAll('&quot;', '"').split('\n'), about).toEqual([...about.replace(/\*|^- /g, '').split('\n\n'), 'Friends, thank you for coming.', 'Open your hearts tonight.', 'Remember this day.']);
+      expect(s.actions + s.points + s.reminders, about).toBe('');
+    }
+  });
+  it('"Script:" still marks a plan when it is used like one', () => {
+    for (const plan of ['Script: Hello all.\n\nClick **Go**.\n\nScript: Goodbye.', '**Script:** "Hello all."\n\nClick **Go**.', '**Do:** Click **Go**.\n\n**Script:** Hello all.', '**What to say:** Hello all.\n\nClick **Go**.',
+      '**Narration:** Hello all.\n\nClick **Go**.\n\n**Narration:** Goodbye.', '**Talktrack:** "Hello all."\n\nClick **Go**.', '**Wording:** "Hello all".\n\nClick **Go**.']) {
+      const [s] = md(plan).sections;
+      expect(plain(s.actions), plan).toContain('Click Go.');
+      expect(plain(s.script), plan).toMatch(/^Hello all\./);
+    }
+  });
   it('tables keep the words of their headings and of rows with gaps', () => {
     const points = (s: string) => plain(md(s).sections[0].points).split('\n');
     expect(points('| Feature | Free | Pro |\n|---|---|---|\n| Storage | 5 GB | 50 GB |')).toEqual(['Feature: Storage — Free: 5 GB — Pro: 50 GB']);

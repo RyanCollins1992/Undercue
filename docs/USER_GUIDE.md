@@ -64,7 +64,7 @@ Your words go into the speaking script in the order you wrote them.
 | Tables | Key points, each cell with its column's heading, and a note to check them. "Do / Say" tables work as in a PDF |
 | TBC / TBD / TODO | A review flag |
 
-- **Files with "Say:" lines** (or a "Say" column in a table) are treated as a plan: they are sorted into script, actions, key points and reminders, as in the PDF table above.
+- **Files with "Say:" lines** (or a "Say" column in a table) are treated as a plan: they are sorted into script, actions, key points and reminders, as in the PDF table above. "Script:" lines work too if there is more than one, all the words after it are in quotation marks, or there is also a "Do:" or "Action:" line. So do "Narration:", "Wording:" and "Talk track:" when they are bold. A single "Script: Jane Smith" is left as it is.
 - **Markdown:** bold, italic, lists and tick boxes are kept. A link keeps its words but not its address. Images are left out, with a note, and so are settings lines at the top of the file. HTML is shown as plain text, except comments (`<!-- -->`), which are left out.
 - **Text files** are taken as they are, apart from `#` headings, underlined headings and lists. A line that looks wrapped (50 to 100 characters, not ending a sentence) is joined to the next one.
 - Files can be up to 2 MB.

@@ -160,6 +160,8 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
   };
   let tables = 0;
   const tablePages = new Set<number>();
+  // PDFs keep their own, looser rule.
+  const bucketOf = (label: string) => (ctx.file === 'file' && SAY.test(label) ? 'script' : bucketForLabel(label));
   const defaultNarrative: Bucket = ctx.explicitSay ? 'points' : 'script';
   const put = (bucket: Bucket, item: Item) => {
     if (pendingSub) { b[bucket].push({ kind: 'p', html: `<strong>${esc(pendingSub)}</strong>` }); pendingSub = null; }
@@ -183,7 +185,7 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
     if (blk.type === 'bullet') {
       const lab = labelOf(blk.runs);
       if (lab) {
-        const bk = bucketForLabel(lab.label);
+        const bk = bucketOf(lab.label);
         put(bk === 'say+points' ? 'points' : bk, { kind: 'li', html: runsHtml(blk.runs) });
         continue;
       }
@@ -200,7 +202,7 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
     }
     const lab = labelOf(blk.runs);
     if (lab) {
-      const bk = bucketForLabel(lab.label);
+      const bk = bucketOf(lab.label);
       const restText = runsText(lab.rest).trim();
       if (!restText) { listBucket = bk === 'say+points' ? 'points' : bk; setSub(lab.label); continue; }
       if (bk === 'script') { put('script', { kind: 'p', html: runsHtml(unquote(lab.rest)) }); continue; }
@@ -374,13 +376,24 @@ function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: 
 
 // ---------------------------------------------------------------- document
 
+/** Whether the labels in a text, Markdown or Word file mark words to say. A speech
+ *  may well have "**Say it with me:** …", so only exact labels count, and one
+ *  "Script: Jane Smith" is about the talk: that needs a second sign of a plan. */
+function labelsMakePlan(labels: { label: string; rest: Run[] }[]): boolean {
+  const names = labels.map(l => l.label.toLowerCase());
+  if (names.some(n => SAY.test(n) && /\bsay\b/.test(n))) return true;
+  const unsure = labels.filter(l => SAY.test(l.label));
+  return unsure.some(l => /^["“].*["”][.!?]?$/s.test(runsText(l.rest).trim()))
+    || (unsure.length > 0 && names.some(n => /^(do|actions?|you do)$/.test(n)))
+    || new Set(unsure.map(l => l.label.toLowerCase())).size < unsure.length;
+}
+
 export function buildDemo(st: Structured, opts: { kind?: SourceKind; fileName: string; sizeBytes: number; pageCount: number; ocrUsed: boolean; images: Map<number, number>; unreadablePages?: number[] }): Demo {
   const kind = opts.kind ?? 'pdf';
-  // A speech may well say "**Say it with me:** …", so outside a PDF only the exact label counts.
-  const isSay = (label: string) => (kind === 'pdf' ? bucketForLabel(label) === 'script' : SAY.test(label.trim()));
-  const explicitSay = st.sections.some(s => s.blocks.some(b =>
-    (b.type === 'table' && (kind === 'pdf' ? rolesOf(b.headers).includes('say') : b.rows.length > 0 && b.headers.some(h => SAY.test(h.trim())))) ||
-    ((b.type === 'para' || b.type === 'bullet') && (() => { const l = labelOf(b.runs); return !!l && isSay(l.label); })())));
+  const blocks = st.sections.flatMap(s => s.blocks);
+  const labels = blocks.flatMap(b => (b.type === 'para' || b.type === 'bullet' ? labelOf(b.runs) ?? [] : []));
+  const explicitSay = (kind === 'pdf' ? labels.some(l => bucketForLabel(l.label) === 'script') : labelsMakePlan(labels))
+    || blocks.some(b => b.type === 'table' && (kind === 'pdf' ? rolesOf(b.headers).includes('say') : b.rows.length > 0 && b.headers.some(h => SAY.test(h.trim()))));
   const ctx: Ctx = { explicitSay, file: kind === 'pdf' ? 'PDF' : 'file', asWritten: kind !== 'pdf' && !explicitSay };
   const flaggedPages = new Set<number>();
   const sections = st.sections.map(s => convertSection(s, ctx, opts.images, flaggedPages));
