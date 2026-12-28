@@ -7,6 +7,8 @@ import { buildDemo, isPlanHeader } from '../pdf/script';
 import type { Run } from '../pdf/layout';
 import type { Block } from '../pdf/structure';
 import { sectionsFrom, type Part } from '../text/sections';
+import { folderOf, links, relsOf } from './links';
+import { letters, roman } from './numbers';
 import { readXml, type Tag } from './xml';
 import { DamagedFile, readParts } from './zip';
 
@@ -34,27 +36,6 @@ const SYMBOLS: Record<string, Record<string, string>> = {
   symbol: { a3: '≤', ae: '→', ac: '←', ad: '↑', af: '↓', b0: '°', b1: '±', b3: '≥', b4: '×', b7: '•', b8: '÷', b9: '≠' },
 };
 const off = (v: string | undefined) => v === '0' || v === 'false' || v === 'off' || v === 'none';
-
-// ---------------------------------------------------------- finding the parts
-
-/** The parts this one points to, by kind. Anything outside the file is ignored. */
-function links(rels: string | undefined, folder: string): Map<string, string> {
-  const found = new Map<string, string>();
-  if (rels) readXml(rels, {
-    open(t) {
-      const kind = t.attr('Type')?.split('/').pop(), target = t.attr('Target');
-      if (!kind || !target || t.attr('TargetMode') === 'External') return;
-      const path: string[] = target.startsWith('/') ? [] : folder.split('/').filter(Boolean);
-      for (const step of target.split('/')) {
-        if (step === '..') path.pop();
-        else if (step && step !== '.') path.push(step);
-      }
-      found.set(kind, path.join('/'));
-    },
-    close() {},
-  });
-  return found;
-}
 
 // ------------------------------------------------------------ styles and lists
 
@@ -121,17 +102,6 @@ function readLists(xml: string | undefined): Lists {
   for (const l of out.lists.values()) l.of = defines.get(uses.get(l.of) ?? '') ?? l.of;
   return out;
 }
-
-function roman(n: number): string {
-  if (n < 1 || n > 3999) return String(n);
-  let out = '';
-  for (const [value, mark] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']] as const) {
-    while (n >= value) { out += mark; n -= value; }
-  }
-  return out;
-}
-/** 1 is a, 26 is z, 27 is aa, 28 is bb: how Word counts with letters. */
-const letters = (n: number) => (n < 1 || n > 780 ? String(n) : String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26)));
 
 function shown(n: number, format: string): string {
   if (format === 'lowerLetter') return letters(n);
@@ -430,15 +400,15 @@ export function importDocx(bytes: Uint8Array, fileName: string): Demo {
 }
 
 function makeScript(bytes: Uint8Array, fileName: string): Demo {
-  const main = links(readParts(bytes, ['_rels/.rels']).get('_rels/.rels'), '').get('officeDocument');
+  const main = links(readParts(bytes, ['_rels/.rels']).get('_rels/.rels'), '').find(l => l.kind === 'officeDocument')?.path;
   if (!main) throw new Error(NOT_WORD);
-  const slash = main.lastIndexOf('/') + 1, folder = main.slice(0, slash);
-  const relsName = `${folder}_rels/${main.slice(slash)}.rels`;
+  const relsName = relsOf(main);
   const files = readParts(bytes, [main, relsName]);
   const document = files.get(main);
   if (document === undefined) throw new Error(NOT_WORD);
-  const other = links(files.get(relsName), folder);
-  const stylesName = other.get('styles') ?? '', listsName = other.get('numbering') ?? '';
+  const other = links(files.get(relsName), folderOf(main));
+  const nameOf = (kind: string) => other.find(l => l.kind === kind)?.path ?? '';
+  const stylesName = nameOf('styles'), listsName = nameOf('numbering');
   const more = readParts(bytes, [stylesName, listsName]);
 
   const leftOut: LeftOut = {};

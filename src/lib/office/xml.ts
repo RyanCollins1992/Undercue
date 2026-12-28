@@ -1,4 +1,4 @@
-// A small reader for the XML inside Word files. It reports each tag and piece
+// A small reader for the XML inside Word and PowerPoint files. It reports each tag and piece
 // of text in order. It never loads anything, and refuses a file that brings
 // its own definitions (DOCTYPE), so nothing can be expanded or fetched.
 

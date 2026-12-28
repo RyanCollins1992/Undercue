@@ -301,6 +301,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `docs/USER_GUIDE.md`.
 - **Tests:** slide order follows `presentation.xml` (not file names); notes found via the slide's relationship; slides without notes flagged; the same caps as docx.
 - **Manual check:** import a real deck with notes and compare it slide by slide.
+- **Result:** built with the same readers as Word import, and no new dependency in the app. Hidden slides are imported and marked as optional. Tested with a presentation made by `python-pptx`, with ones built by hand, and in the real app. The importer was also run on 84 sample presentations from the Apache POI project, 77 of them saved by PowerPoint, and compared with `python-pptx`: no words were missing in 554 slides. One downloaded from Google Slides is still to be checked.
 
 ### Stage 14 — Quick wins from the shortlist (S each, one branch per item)
 See section 3. Each item gets its own branch, unit tests for any logic, and one manual check.

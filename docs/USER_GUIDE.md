@@ -3,7 +3,7 @@
 ## 1. Add a script
 
 1. Open **Undercue**.
-2. Click **New blank** to type your own script, or **Import file** (or drag a file into the window) to start from a PDF, Word (`.docx`), text (`.txt`) or Markdown (`.md`) file.
+2. Click **New blank** to type your own script, or **Import file** (or drag a file into the window) to start from a PDF, Word (`.docx`), PowerPoint (`.pptx`), text (`.txt`) or Markdown (`.md`) file.
 3. Undercue reads the file on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
 4. The editor opens. Check anything marked with an amber **review** note.
 
@@ -50,6 +50,23 @@ Your words go into the speaking script in the order you wrote them, unless the d
 - Also left out, with a note: the subtitle, a table of contents, hidden text, footnotes, comments, equations, embedded documents, decorative text (old WordArt), and symbols Undercue doesn't know. Headers and footers are left out without a note. Links keep their words but not their address.
 - **Tracked changes:** suggested additions are kept and suggested deletions are not. A note reminds you to check.
 - Undercue can't open a document with a password, or the older `.doc` format. Save it as `.docx` without a password first. Files can be up to 50 MB.
+
+### From a PowerPoint presentation
+
+Each slide becomes a section, in the order the slides are shown.
+
+| Part of your slide | Where it goes |
+|---|---|
+| Speaker notes | The speaking script, as you wrote them. "Say:" and "Do:" lines are not sorted |
+| Title | The section's name, or "Slide 3" if it has none. "(2 minutes)" at the end sets the planned time |
+| Other text and tables | Key points, in the order PowerPoint stores them, which can differ from how the slide looks |
+| A hidden slide | Its own section, marked as optional, with a note |
+| Images, charts and diagrams, including the words in them | Left out, with a note |
+
+- A note tells you which slides have no speaker notes.
+- Also left out, with a note: equations and hidden shapes. Footers, dates and slide numbers are left out without a note. So are comments, animations and the words in videos.
+- Undercue can't open a presentation with a password, or the older `.ppt` format. Save it as `.pptx` without a password first. Files can be up to 200 MB.
+- Google Slides: choose **File → Download → Microsoft PowerPoint (.pptx)**.
 
 ### From a text or Markdown file
 

@@ -153,6 +153,21 @@ describe('library and settings', () => {
     await until('the plan in the teleprompter', async () => /Everything you see today runs on this laptop/.test(await prompter.text()));
   });
 
+  it('imports a PowerPoint presentation, keeps the original, and presents its speaker notes', async () => {
+    const talk = fixture('slides.pptx');
+    await app.main.click('Library');
+    await until('the library', () => app.main.run(() => !!document.querySelector('.home')));
+    const before = fs.readdirSync(path.join(DATA, 'demos'));
+    await app.main.chooseFile('input[type=file]', talk);
+    const id = await until('the new script', () => fs.readdirSync(path.join(DATA, 'demos')).find(d => !before.includes(d)));
+    const folder = path.join(DATA, 'demos', id);
+    await until('the script to be saved', () => fs.existsSync(path.join(folder, 'demo.json')));
+    assert.ok(fs.readFileSync(path.join(folder, 'source.pptx')).equals(fs.readFileSync(talk)));
+    await until('the slide number in the editor', () => app.main.run(() => /Slide 1/.test(document.querySelector('.editor')?.textContent ?? '')));
+    await app.main.click('Teleprompter');
+    await until('the notes in the teleprompter', async () => /I have kept bees for ten years\./.test(await prompter.text()));
+  });
+
   it('ran without errors on either page', () => assert.deepEqual([...app.main.errors, ...prompter.errors], []));
 });
 
