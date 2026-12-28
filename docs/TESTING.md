@@ -105,7 +105,7 @@ A listener on the same PC recorded whether anything arrived from the real app (W
 - **Your scripts are safe.** The test copy has its own data folder, which is emptied before and removed after each run. The tests refuse to start a build that is not the test copy, and stop if the app says it is using any other folder.
 - **Close Undercue first.** An open copy holds the hotkeys, and the tests stop and say so. If you stop a run with Ctrl+C, close the test copy yourself.
 - **Your mouse and keyboard are not used.** Buttons are clicked inside the page, and hotkeys are sent straight to Undercue's own window. So these tests don't show that Windows delivers a real key press. Windows of the test copy do appear on the screen. A check that your mouse can upset is repeated if you moved it or changed window.
-- **Remote control is for the tests only.** They start the app with a WebView2 debugging port open to this PC. Undercue itself never opens one.
+- **Remote control is for the tests only.** They start the app with a WebView2 debugging port open to this PC. Undercue itself never opens one. When the tests run as administrator, as on GitHub, WebView2 (150 and later) ignores the port they ask for, so `checks.yml` sets it as a machine-wide policy on GitHub's temporary machine. On your own PC, run them normally, not as administrator.
 
 Results on Windows 11 Pro 26H2, Node 24, WebView2 159.0.4402.78:
 

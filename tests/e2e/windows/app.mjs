@@ -122,7 +122,7 @@ export class App {
       fs.writeFileSync(path.join(DATA, 'demos', s.id, 'demo.json'), JSON.stringify(s));
     }
     if (prefs) { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(path.join(DATA, 'prefs.json'), JSON.stringify(prefs)); }
-    app.port = await freePort();
+    app.port = process.env.UNDERCUE_E2E_PORT ?? await freePort();
     app.process = app.launch();
     app.helper = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'win.ps1')], { stdio: ['pipe', 'pipe', 'inherit'] });
     app.answers = readline.createInterface({ input: app.helper.stdout })[Symbol.asyncIterator]();
@@ -144,7 +144,7 @@ export class App {
     return (await (await fetch(`http://127.0.0.1:${this.port}/json`)).json()).filter(t => t.type === 'page');
   }
   page(match) {
-    return until('the page', async () => { const t = (await this.urls()).find(t => match(t.url)); return t && Page.open(t.webSocketDebuggerUrl); }, 30_000);
+    return until('the page to be reachable. If this runs as administrator, see docs/TESTING.md', async () => { const t = (await this.urls()).find(t => match(t.url)); return t && Page.open(t.webSocketDebuggerUrl); }, 30_000);
   }
   /** Opens the teleprompter with a button in the main window, and waits for the script. */
   async present(button, words) {

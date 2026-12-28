@@ -82,7 +82,24 @@ jobs:
       - run: npm ci
       - name: Build a test copy (without the speech model, which only installers need)
         run: npm run e2e:build
-      - run: npm run e2e
+      # GitHub runs this as administrator. WebView2 then takes the debugging port
+      # the tests need only from a machine-wide policy, not from the environment.
+      - name: Let the tests reach the test copy
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name undercue.exe -Value '--remote-debugging-port=9333' | Out-Null
+      - name: Test it
+        shell: bash
+        env:
+          UNDERCUE_E2E_PORT: 9333
+        run: npm run e2e 2>&1 | tee e2e.log
+      - name: Show what failed on the pull request
+        if: failure()
+        shell: bash
+        run: |
+          [ -f e2e.log ] || exit 0
+          echo "::error title=Real app tests::$(sed -n '/failing tests:/,$p' e2e.log | grep -vE '^ +at |was cancelled' | head -c 3500 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
 
   dependencies:
     name: Known vulnerabilities
