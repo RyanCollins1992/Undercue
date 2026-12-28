@@ -24,7 +24,7 @@ Undercue does not record meetings, capture audio or video, read Teams messages, 
 - Remote-desktop sessions, virtual machines, screen recorders that use other capture methods, and anyone photographing your screen are not covered.
 - Your company's endpoint or DLP software might change capture behaviour.
 
-**These steps were not tested in Teams.** Undercue was built and tested in a Linux environment, where this Windows API is not available. You must run the test below on your own laptop before relying on it.
+**This has not been tested in Teams or any other meeting app.** On a Windows 11 PC, Windows accepted the request and reported it active. Nobody has yet checked a real shared screen from a second device, so run the test below on your own computer before relying on it.
 
 ## Test procedure (5 minutes, do it before the real demo)
 

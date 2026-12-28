@@ -1,13 +1,13 @@
 # Undercue: plan for the next stage
 
-This plan covers four things: what was found on a real Windows 11 PC, a code review against the docs, technical research, and product research. It ends with prioritised work broken into small, testable stages. Nothing has been changed in the code yet. Each stage needs your approval before it starts.
+This plan covers four things: what was found on a real Windows 11 PC, a code review against the docs, technical research, and product research. It ends with prioritised work broken into small, testable stages. Stages 1 to 10 are done; some have a **Result** note. The findings in section 1 describe the code as it was before Stage 1. Each remaining stage needs your approval before it starts.
 
 Effort scale: **S** = up to half a day, **M** = 1–3 days, **L** = more than 3 days.
 
 ### Decisions since this plan was written
 
-- **Home and licence.** The project is public at github.com/RyanCollins1992/Undercue under the MIT licence, free to use. `master` holds the code exactly as received (Q1 resolved).
-- **Name.** The app will be renamed **Undercue** in its own branch (Stage 1b), after Stage 1 and the sample-name clean-up are merged. The "▸ Cue" action-cue feature keeps its name.
+- **Home and licence.** The project is public at github.com/RyanCollins1992/Undercue under the MIT licence, free to use. (Q1 resolved.)
+- **Name.** The app was renamed **Undercue** (Stage 1b). The "▸ Cue" action-cue feature keeps its name.
 - **Audience.** Undercue is a teleprompter for everyday life: talks, video calls, podcasts, toasts, lessons, recordings and software demos. Docs and examples should not assume a software demo.
 - **Sample names.** Work-specific product names in tests and docs are replaced with neutral, made-up ones (branch `chore/neutral-sample-names`).
 - **Signing (Q2).** Stay free: apply to the SignPath Foundation open-source programme for signed GitHub-built releases, and consider the Microsoft Store later.
@@ -424,7 +424,7 @@ Columns: **Value** to presenters; **Effort**; **Risk**; **Private?** ✅ = offli
 
 | # | Question or risk | Why it matters | Suggested default |
 |---|---|---|---|
-| Q1 | ~~Where does the project live?~~ **Resolved:** github.com/RyanCollins1992/Undercue, cloned at `C:\dev\cue-build`. | — | — |
+| Q1 | ~~Where does the project live?~~ **Resolved:** github.com/RyanCollins1992/Undercue. | — | — |
 | Q2 | **Code signing route.** As an individual in Ireland you aren't eligible for Artifact Signing public trust (US/Canada only). Paid routes are out. | Unsigned builds trigger SmartScreen; Windows 11 Smart App Control blocks them | **Decided:** apply to the free SignPath Foundation programme (public repo, OSI licence, builds on GitHub Actions, approval per release; the publisher shown is "SignPath Foundation"). Until then, publish unsigned builds with checksums. The Microsoft Store is a later option. |
 | Q3 | Is Smart App Control on for the laptops you'll present from? Does company AppLocker allow per-user installs? | May block Undercue entirely | Check `Windows Security → App & browser control` and ask IT; the MSI is the fallback. |
 | Q4 | Docx: own minimal reader on `fflate` (one dependency) or `mammoth` (mature, 8 dependencies, past advisories)? | Dependency count vs edge-case coverage | `fflate` plus own reader. |
@@ -485,7 +485,7 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 | **28** | **Focus**: with Teams focused, Ctrl+Alt+H twice; Teams keeps focus; holding Space unmutes in Teams and does not pause Undercue | Pass with a stand-in window (3 rounds, typing and Space reached it); real Teams not tested | n/a |
 | **29** | **Transparency**: toggle click-through 20 times, minimise/restore; the window never turns black or shows wallpaper | | |
 | **30** | **Install**: per-user NSIS install without admin; note SmartScreen / Smart App Control behaviour; uninstall leaves nothing except what the uninstaller offers to delete | | n/a |
-| **31** | **Offline**: Wi-Fi off; import a PDF (and a scanned one), present, voice follow; `Get-NetTCPConnection -OwningProcess (Get-Process cue).Id` shows nothing (AI off) | | n/a |
+| **31** | **Offline**: Wi-Fi off; import a PDF (and a scanned one), present, voice follow; `Get-NetTCPConnection -OwningProcess (Get-Process undercue).Id` shows nothing (AI off) | | n/a |
 | **32** | **Remote Desktop** into this PC and share: expect Undercue **visible** (DWM off), so the docs warning is correct | | |
 | **33** | **Voice model load**: the microphone button starts listening (checks R13: the model `HEAD` request works under Tauri on Windows) | | n/a |
 | **34** | **Large PDF import** (100+ MB) with Meeting Mode open: prompter stays responsive; panic hotkey instant (R3) | Pass: 190–250 ms during the import, same as idle | n/a |
