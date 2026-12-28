@@ -167,6 +167,9 @@ describe('Markdown details', () => {
     expect(plain(line('3. c\n2. b\n1. a')).split('\n')).toEqual(['3. c', '2. b', '1. a']);
     expect(plain(line('1. a\n1. b\n1. c')).split('\n')).toEqual(['1. a', '2. b', '3. c']);
   });
+  it('a numbered line has its number and no bullet as well', () => {
+    expect(line('1. a\n2. b\n- c')).toBe('<p>1. a</p><p>2. b</p><ul><li><p>c</p></li></ul>');
+  });
   it('ticked boxes stay ticked', () => {
     expect(plain(line('- [x] done\n- [ ] to do')).split('\n')).toEqual(['☑ done', '☐ to do']);
   });

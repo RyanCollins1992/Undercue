@@ -117,7 +117,7 @@ function readParts(text: string, markdown: boolean): { parts: Part[]; settingsLe
     if (!open) return;
     const r = runs(`${open.bullet?.number ?? ''}${open.lines.join(' ')}`);
     if (r.some(x => x.text.trim())) {
-      block(open.bullet ? { type: 'bullet', runs: r, page: 0, checkbox: open.bullet.checkbox, checked: open.bullet.checked } : { type: 'para', runs: r, page: 0 });
+      block(open.bullet ? { type: 'bullet', runs: r, page: 0, checkbox: open.bullet.checkbox, checked: open.bullet.checked, numbered: !!open.bullet.number } : { type: 'para', runs: r, page: 0 });
     }
     open = null;
   };

@@ -5,7 +5,7 @@ import { allBold, Frag, joinFrags, Line, lineText, PageLayout, Run, runsText, tr
 
 export type Block =
   | { type: 'para'; runs: Run[]; page: number }
-  | { type: 'bullet'; runs: Run[]; page: number; checkbox?: boolean; checked?: boolean }
+  | { type: 'bullet'; runs: Run[]; page: number; checkbox?: boolean; checked?: boolean; numbered?: boolean }
   | { type: 'subheading'; text: string; page: number }
   | { type: 'table'; headers: string[]; rows: Run[][][]; page: number };
 
