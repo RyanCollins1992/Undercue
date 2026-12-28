@@ -12,7 +12,7 @@ This document is written so that you or your IT/security team can check what Und
 | Microphone | **Only for two optional features, both off until you switch them on:** voice following, and auto-scroll's *pause when I stop talking* (volume only, no recognition). Audio is processed in memory on this computer and never recorded, stored or sent. Microphone access is granted to the teleprompter window only. See [VOICE.md](VOICE.md). |
 | Camera, location, screen recording | Never used. These web permissions are always denied (`on_permission_request` in `src-tauri/src/lib.rs`). |
 | Keyboard | Only the hotkeys listed in Settings are registered with Windows (`RegisterHotKey` via the global-shortcut plugin), and only while the teleprompter is open. The two safety hotkeys (panic hide/show, click-through) are registered by Undercue's native code as soon as the main window has loaded, and stay registered while Undercue is running, so the presenter can always hide the script or get the mouse back. Undercue receives an event when one of *those* combinations is pressed. It cannot see any other keystrokes. The other global hotkeys can be turned off. They are registered by the same native code when the teleprompter asks, and it refuses any that match a safety hotkey, or that have no Ctrl, Alt or Windows key and so could block normal typing. |
-| Files | Undercue reads only the PDF, text or Markdown file you choose in the file picker or drag into the window. It writes only inside its own data folder. |
+| Files | Undercue reads only the PDF, Word, text or Markdown file you choose in the file picker or drag into the window. It writes only inside its own data folder. |
 | Administrator rights | Not needed (per-user installer). |
 | Background processes / start-up | None. Closing the main window quits the app, including a hidden teleprompter. While Undercue is running it shows an icon in the system tray, as a fallback for hiding the script and turning off click-through; the icon is not a background mode and goes away when Undercue quits (Windows creates a small invisible window for it, listed as `tray_icon_app`). Undercue does not start with Windows. Only one copy runs at a time: opening Undercue again brings the running copy forward and the new launch exits. This uses a named mutex and a small invisible window that receives a message from the second launch (`WM_COPYDATA`); accessibility tools list it as `io.github.ryancollins1992.undercue-siw`. The new launch's command-line arguments are ignored. File reads and saves run on background threads inside the same process, so a large PDF never blocks the windows or the safety hotkeys; writes still happen one at a time. One more thread inside the process wakes every 4 seconds to check the safety hotkeys and always-on-top; it ends when Undercue quits. |
 | Microsoft Teams | Not accessed. Undercue does not read meetings, messages, audio, video or accounts. |
@@ -29,7 +29,7 @@ prefs.damaged.json       only if a damaged settings file was found: a copy of it
 demos\<id>\demo.json     presenter script and section structure (your edits)
 demos\<id>\demo.json.bak      a recent good version of the script, kept at each save
 demos\<id>\demo.damaged.json  only if a damaged script was found: a copy of the last one, kept for inspection
-demos\<id>\source.pdf    exact copy of the imported file (never modified): source.pdf, source.txt or source.md
+demos\<id>\source.pdf    exact copy of the imported file (never modified): source.pdf, source.docx, source.txt or source.md
 ai-log.jsonl             only if you used the AI assistant: timings and results, and the text sent and received if you turned that on
 ai-log.1.jsonl           the previous part of that log, kept when it passes 2 MB
 EBWebView\               WebView2's own files (created by Windows' web runtime), including the unpacked speech model once voice following has been used
@@ -64,11 +64,12 @@ No file-system, shell, HTTP, opener, updater or clipboard plugins are included. 
 
 ## Handling untrusted files
 
-- Text from a PDF, text or Markdown file is **data, never instructions**. It is HTML-escaped when the script is generated. All stored script HTML goes through an allow-list sanitiser (`src/lib/sanitize.ts`) before display: only formatting tags, no attributes, links, images, scripts or styles.
+- Text from a PDF, Word, text or Markdown file is **data, never instructions**. It is HTML-escaped when the script is generated. All stored script HTML goes through an allow-list sanitiser (`src/lib/sanitize.ts`) before display: only formatting tags, no attributes, links, images, scripts or styles.
 - pdf.js runs with JavaScript evaluation off and XFA disabled. PDF links, forms and embedded JavaScript are ignored.
 - HTML in a text or Markdown file is shown as text, never used. Link addresses and images are dropped, so nothing in the file can load anything.
+- From a Word document, Undercue unpacks only the main text, styles, lists and the lists of links between them, in memory. Each part may be at most 20 MB, and a file that lists the same part twice is refused, which stops a "zip bomb". Links to anything outside the file are never followed. Images, macros and embedded files are never opened. A file that brings its own XML definitions, or has tables or text boxes nested more than 100 deep, is refused.
 - A strict CSP is set in `src-tauri/tauri.conf.json`. `'wasm-unsafe-eval'` is allowed only so the bundled OCR and speech WebAssembly can run. `'unsafe-inline'` is allowed for styles only. The speech engine's worker (`/vendor/vosk/vosk-worker.js`, extracted from vosk-browser at build time) uses Emscripten's `new Function` internally. It runs as a separate worker served from the app's own files, so the windows themselves keep a policy without `unsafe-eval`.
-- Very large inputs are rejected (PDF > 200 MB, text or Markdown file > 2 MB, script file > 20 MB). The native side checks that a PDF starts like one, that a text file isn't a program or other binary file, and chooses the stored file's name itself.
+- Very large inputs are rejected (PDF > 200 MB, Word document > 50 MB, text or Markdown file > 2 MB, script file > 20 MB). The native side checks that a PDF or Word document starts like one, that a text file isn't a program or other binary file, and chooses the stored file's name itself.
 
 ## AI assistant safeguards
 

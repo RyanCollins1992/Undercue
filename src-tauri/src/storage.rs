@@ -11,7 +11,7 @@
 //! demos/<id>/demo.json.bak   a recent good version of the script, kept at each save
 //! demos/<id>/demo.damaged.json  the last damaged script file, kept for inspection
 //! demos/<id>/source.pdf      original file exactly as imported (never modified):
-//!                            source.pdf, source.txt or source.md
+//!                            source.pdf, source.docx, source.txt or source.md
 //! ```
 //!
 //! Every path is built from a validated demo id, so the frontend can never
@@ -32,6 +32,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager};
 
 const MAX_PDF_BYTES: usize = 200 * 1024 * 1024; // 200 MB
+const MAX_WORD_BYTES: usize = 50 * 1024 * 1024; // 50 MB
 const MAX_TEXT_BYTES: usize = 2 * 1024 * 1024; // 2 MB
 const MAX_JSON_BYTES: usize = 20 * 1024 * 1024; // 20 MB
 
@@ -331,16 +332,18 @@ pub fn delete_demo(app: AppHandle, id: String) -> Result<(), String> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum SourceKind {
     Pdf,
+    Word,
     Text,
     Markdown,
 }
 
 impl SourceKind {
-    const ALL: [SourceKind; 3] = [SourceKind::Pdf, SourceKind::Text, SourceKind::Markdown];
+    const ALL: [SourceKind; 4] = [SourceKind::Pdf, SourceKind::Word, SourceKind::Text, SourceKind::Markdown];
 
     fn parse(kind: &str) -> Result<Self, String> {
         match kind {
             "pdf" => Ok(SourceKind::Pdf),
+            "word" => Ok(SourceKind::Word),
             "text" => Ok(SourceKind::Text),
             "markdown" => Ok(SourceKind::Markdown),
             _ => Err("Unknown kind of file".into()),
@@ -350,6 +353,7 @@ impl SourceKind {
     fn file(self) -> &'static str {
         match self {
             SourceKind::Pdf => "source.pdf",
+            SourceKind::Word => "source.docx",
             SourceKind::Text => "source.txt",
             SourceKind::Markdown => "source.md",
         }
@@ -362,6 +366,15 @@ impl SourceKind {
             }
             if !bytes.starts_with(b"%PDF") {
                 return Err("This file does not look like a PDF".into());
+            }
+            return Ok(());
+        }
+        if self == SourceKind::Word {
+            if bytes.len() > MAX_WORD_BYTES {
+                return Err("Word document is larger than 50 MB".into());
+            }
+            if !bytes.starts_with(b"PK") {
+                return Err("This file does not look like a Word document".into());
             }
             return Ok(());
         }
@@ -562,7 +575,7 @@ mod tests {
     use super::{
         atomic_write, copy_source, delete_script, list_in, load_in, merge_patch, read_library, read_prefs, read_script,
         save_script, store_source, update_prefs_in, valid_id, PrefsNotice, Repair, ScriptError, ScriptProblem, SourceKind,
-        Unreadable, MAX_TEXT_BYTES, SCRIPT_FILE,
+        Unreadable, MAX_TEXT_BYTES, MAX_WORD_BYTES, SCRIPT_FILE,
     };
     use serde_json::{json, Value};
     use std::fs;
@@ -899,6 +912,7 @@ mod tests {
         fs::write(dir.join("source.pdf"), b"%PDF old").unwrap();
         for (kind, bytes, name) in [
             ("markdown", &b"# Toast\r\n"[..], "source.md"),
+            ("word", &b"PK\x03\x04"[..], "source.docx"),
             ("text", &b"\xff\xfeH\0i\0"[..], "source.txt"),
             ("pdf", &b"%PDF new"[..], "source.pdf"),
         ] {
@@ -915,6 +929,8 @@ mod tests {
         store_source(&dir, SourceKind::Text, b"Hello").unwrap();
         for (kind, bytes) in [
             (SourceKind::Pdf, b"Hello".to_vec()),
+            (SourceKind::Word, b"Hello".to_vec()),
+            (SourceKind::Word, [b"PK".to_vec(), vec![0; MAX_WORD_BYTES]].concat()),
             (SourceKind::Markdown, b"MZ\0\0".to_vec()),
             (SourceKind::Text, vec![b'a'; MAX_TEXT_BYTES + 1]),
         ] {
@@ -933,7 +949,7 @@ mod tests {
         let dir = temp_folder("source-copy");
         for kind in SourceKind::ALL {
             let (from, to) = (dir.join("from"), dir.join("to"));
-            store_source(&from, kind, b"%PDF").unwrap();
+            store_source(&from, kind, if kind == SourceKind::Word { b"PK" } else { b"%PDF" }).unwrap();
             copy_source(&from, &to).unwrap();
             assert_eq!(files_in(&to), [kind.file()]);
             // A file in use stops the delete, and the script stays to delete again.

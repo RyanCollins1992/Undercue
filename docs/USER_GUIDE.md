@@ -3,7 +3,7 @@
 ## 1. Add a script
 
 1. Open **Undercue**.
-2. Click **New blank** to type your own script, or **Import file** (or drag a file into the window) to start from a PDF, text (`.txt`) or Markdown (`.md`) file.
+2. Click **New blank** to type your own script, or **Import file** (or drag a file into the window) to start from a PDF, Word (`.docx`), text (`.txt`) or Markdown (`.md`) file.
 3. Undercue reads the file on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
 4. The editor opens. Check anything marked with an amber **review** note.
 
@@ -31,6 +31,25 @@ Each script keeps its own sections. The original file is stored separately and i
 | TBC / TBD / TODO | A review flag |
 
 If no headings are found, Undercue creates one section per page and tells you.
+
+### From a Word document
+
+Your words go into the speaking script in the order you wrote them, unless the document has "Say:" lines (see below).
+
+| Part of your document | Where it goes |
+|---|---|
+| The **Title** style, or a single top heading at the start | The name of the script |
+| Headings (Heading 1, 2 …) | The highest level makes the sections. Smaller headings become a **▸ Cue** in the script |
+| Short bold lines, if there are no headings | One section each, with a note |
+| A page break or two empty lines, if there are neither | Starts a new section |
+| Bold, italic, lists and tick boxes | Kept, with the numbers Word shows |
+| Automatic numbers on headings | Kept if they have a word in them, such as "Part 1:". Plain ones, such as "1.", are left out |
+| Tables | Key points, with a note to check them. If the first row is marked as a heading row or is the only bold one, its headings are shown with each cell. A long heading, or one with nothing under it, is shown once. "Do / Say" tables work as in a PDF |
+| Images and charts | Left out, with a note |
+
+- Also left out, with a note: the subtitle, a table of contents, hidden text, footnotes, comments, equations, embedded documents, decorative text (old WordArt), and symbols Undercue doesn't know. Headers and footers are left out without a note. Links keep their words but not their address.
+- **Tracked changes:** suggested additions are kept and suggested deletions are not. A note reminds you to check.
+- Undercue can't open a document with a password, or the older `.doc` format. Save it as `.docx` without a password first. Files can be up to 50 MB.
 
 ### From a text or Markdown file
 

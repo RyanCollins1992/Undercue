@@ -12,7 +12,7 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 - **Run-through**: the sections you present in order, so every kind except Reference.
 - **Reference section**: notes kept to hand, such as a cheat sheet. Opening one doesn't change your place.
 - **Review flag** (`ReviewFlag`): a note from importing a file about something to check.
-- **Source file** (`SourceKind`): the PDF, text or Markdown file a script was made from. Undercue keeps an exact copy, and **Rebuild script from file** starts again from it.
+- **Source file** (`SourceKind`): the PDF, Word, text or Markdown file a script was made from. Undercue keeps an exact copy, and **Rebuild script from file** starts again from it.
 - **Session** (`Session`): your saved place in one script, kept with the settings. It is not a login.
 - **`cue` in code names** (`cue-safety`, `CueEvent`, `CUE_*`): left over from the app's old name. These are not action cues.
 

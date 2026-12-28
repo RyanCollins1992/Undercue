@@ -7,7 +7,7 @@ flowchart TB
   user(["You"])
 
   subgraph pc["Your computer"]
-    file["PDF, text or Markdown<br/>file you choose"]
+    file["PDF, Word, text or Markdown<br/>file you choose"]
     mic["Microphone"]
     ai["Local AI program, such as Ollama<br/>(optional)"]
 
@@ -42,7 +42,7 @@ Dotted lines are the ways your words can leave the computer.
 
 ## The parts
 
-- **Main window** (`src/App.tsx`, `src/screens/`): manages scripts and settings. It also makes scripts from PDFs, with text recognition for scanned pages (`src/lib/importer.ts`, `src/lib/pdf/`), and from text and Markdown files (`src/lib/text/`), and runs the AI assistant (`src/lib/ai/`).
+- **Main window** (`src/App.tsx`, `src/screens/`): manages scripts and settings. It also makes scripts from PDFs, with text recognition for scanned pages (`src/lib/importer.ts`, `src/lib/pdf/`), from Word documents (`src/lib/office/`), and from text and Markdown files (`src/lib/text/`), and runs the AI assistant (`src/lib/ai/`).
 - **Teleprompter window** (`src/prompter/`): shows a script and saves your place. Speech recognition runs here (`src/lib/voice/`), from files built into the app.
 - **Native code** (`src-tauri/src/`): the only part that touches script files, hotkeys or the AI connection.
   - `lib.rs`: start-up, one copy at a time, quitting, and web permissions (only the teleprompter may use the microphone)
@@ -61,7 +61,7 @@ Everything is in one folder, `%LOCALAPPDATA%\<identifier>\`, where the identifie
 | File | What it holds |
 |---|---|
 | `demos\<id>\demo.json` | one script |
-| `demos\<id>\source.pdf`, `source.txt` or `source.md` | an exact copy of the file last imported or attached, if any |
+| `demos\<id>\source.pdf`, `source.docx`, `source.txt` or `source.md` | an exact copy of the file last imported or attached, if any |
 | `prefs.json` | settings, window positions and your place in each script |
 | `ai-log.jsonl` | AI timings and results. It holds the text only if you turn that on. Past 2 MB it moves to `ai-log.1.jsonl`, replacing the last one |
 | `EBWebView\` | WebView2's own files, including the unpacked speech model |
@@ -79,7 +79,7 @@ Scripts and settings each have a backup beside them (`.bak`), and a damaged file
 
 ## Planned, not built yet
 
-- Importing Word and PowerPoint files.
+- Importing PowerPoint files.
 - Rehearsal reports and a first-run meeting check.
 - Signed installers.
 
