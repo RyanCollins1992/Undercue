@@ -164,7 +164,7 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
     const text = runsText(blk.runs).trim();
     if (PLACEHOLDER_RE.test(text)) flag(`The ${ctx.file} marks something as unconfirmed: “${clip(text)}”`, 'warn', blk.page || undefined);
     if (ctx.asWritten) {
-      put('script', { kind: blk.type === 'bullet' ? 'li' : 'p', html: (blk.type === 'bullet' ? box(blk) : '') + runsHtml(blk.runs) });
+      put('script', { kind: blk.type === 'bullet' && !blk.numbered ? 'li' : 'p', html: (blk.type === 'bullet' ? box(blk) : '') + runsHtml(blk.runs) });
       continue;
     }
     const fig = text.match(FIGURE_RE);

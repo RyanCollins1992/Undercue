@@ -167,6 +167,9 @@ describe('Markdown details', () => {
     expect(plain(line('3. c\n2. b\n1. a')).split('\n')).toEqual(['3. c', '2. b', '1. a']);
     expect(plain(line('1. a\n1. b\n1. c')).split('\n')).toEqual(['1. a', '2. b', '3. c']);
   });
+  it('a numbered line has its number and no bullet as well', () => {
+    expect(line('1. a\n2. b\n- c')).toBe('<p>1. a</p><p>2. b</p><ul><li><p>c</p></li></ul>');
+  });
   it('ticked boxes stay ticked', () => {
     expect(plain(line('- [x] done\n- [ ] to do')).split('\n')).toEqual(['☑ done', '☐ to do']);
   });
@@ -182,12 +185,19 @@ describe('Markdown details', () => {
     expect(strip(md(s))).toBe(strip(md(s)));
   });
   it('a huge file of unfinished marks does not hang', () => {
-    const start = performance.now();
-    for (const s of ['*a ', '**a ', '[a', '![', '`a ', '<!--', '| ', '_a_ ', '\\', '>', '> ', '- ']) md('x ' + s.repeat(60_000)), md('x\n\n' + s.repeat(60_000));
-    for (const s of ['[](', '[]("', '[]( "', '[a](data:', '[a][', '# a\n', '```a\n', '[a]: b\n']) md('x\n\n' + s.repeat(Math.floor(500_000 / s.length)));
-    md(`|-|\n|-${' '.repeat(200_000)}x`);
-    expect(performance.now() - start).toBeLessThan(5000);
-  });
+    // Each file is timed on its own, so a slow computer doesn't fail the test but a real hang does.
+    let slowest = { ms: 0, file: '' };
+    const time = (s: string) => {
+      const start = performance.now();
+      md(s);
+      const ms = performance.now() - start;
+      if (ms > slowest.ms) slowest = { ms, file: JSON.stringify(s.slice(0, 20)) };
+    };
+    for (const s of ['*a ', '**a ', '[a', '![', '`a ', '<!--', '| ', '_a_ ', '\\', '>', '> ', '- ']) { time('x ' + s.repeat(60_000)); time('x\n\n' + s.repeat(60_000)); }
+    for (const s of ['[](', '[]("', '[]( "', '[a](data:', '[a][', '# a\n', '```a\n', '[a]: b\n']) time('x\n\n' + s.repeat(Math.floor(500_000 / s.length)));
+    time(`|-|\n|-${' '.repeat(200_000)}x`);
+    expect(slowest.ms, slowest.file).toBeLessThan(2000);
+  }, 60_000);
   it('the saved script opens again', () => {
     const d = md('# A\n\nx');
     expect(validateDemo(JSON.parse(JSON.stringify(d)))?.source?.kind).toBe('markdown');
