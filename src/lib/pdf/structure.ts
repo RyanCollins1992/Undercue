@@ -18,6 +18,10 @@ export interface RawSection {
   preamble?: boolean;
   /** images left out of a text file (PDF images are counted by page) */
   images?: number;
+  /** Set for a slide: its text. The blocks are then its speaker notes. */
+  slideText?: Block[];
+  /** a slide that is skipped when presenting */
+  hidden?: boolean;
 }
 
 export interface Structured {

@@ -273,7 +273,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
                 <label className="minutes small">Planned
                   <input type="number" min={0} max={240} step={0.5} value={section.minutes ?? ''} placeholder="–"
                     onChange={e => setSection({ minutes: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} />min</label>
-                {section.pages.length > 0 && demo.source?.kind === 'pdf' && <span className="muted small">PDF page {section.pages.join(', ')}</span>}
+                {section.pages.length > 0 && (demo.source?.kind === 'pdf' || demo.source?.kind === 'powerpoint') && <span className="muted small">{demo.source.kind === 'pdf' ? 'PDF page' : 'Slide'} {section.pages.join(', ')}</span>}
               </div>
 
               {aiUndo && aiUndo.sectionId === section.id && (
@@ -331,7 +331,7 @@ function SourceMenu({ demo, onReplace, onReprocess }: { demo: Demo; onReplace: (
       </button>
       {open && (
         <div className="menu right" role="menu">
-          {demo.source && <div className="menu-info small muted">{demo.source.pageCount > 0 ? `${demo.source.pageCount} page${demo.source.pageCount === 1 ? '' : 's'}` : KIND_NAME[demo.source.kind ?? 'pdf']} · {(demo.source.sizeBytes / 1024).toFixed(0)} KB{demo.source.ocrUsed ? ' · OCR' : ''}<br />Imported {new Date(demo.source.importedAt).toLocaleString()}</div>}
+          {demo.source && <div className="menu-info small muted">{demo.source.pageCount > 0 ? `${demo.source.pageCount} ${demo.source.kind === 'powerpoint' ? 'slide' : 'page'}${demo.source.pageCount === 1 ? '' : 's'}` : KIND_NAME[demo.source.kind ?? 'pdf']} · {(demo.source.sizeBytes / 1024).toFixed(0)} KB{demo.source.ocrUsed ? ' · OCR' : ''}<br />Imported {new Date(demo.source.importedAt).toLocaleString()}</div>}
           <button role="menuitem" onClick={() => { setOpen(false); onReplace(); }}><Icon name="upload" />{demo.source ? 'Replace file…' : 'Attach file…'}</button>
           <button role="menuitem" disabled={!demo.source} onClick={() => { setOpen(false); onReprocess(); }}><Icon name="refresh" />Rebuild script from file…</button>
         </div>

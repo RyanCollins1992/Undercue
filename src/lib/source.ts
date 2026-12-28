@@ -1,17 +1,18 @@
-// The files a script can be made from: a PDF, a Word document, plain text or Markdown.
+// The files a script can be made from: a PDF, a Word document, a PowerPoint presentation, plain text or Markdown.
 
 import type { SourceKind } from '../model';
 
-export const KIND_NAME: Record<SourceKind, string> = { pdf: 'PDF', word: 'Word document', text: 'Text file', markdown: 'Markdown file' };
+export const KIND_NAME: Record<SourceKind, string> = { pdf: 'PDF', word: 'Word document', powerpoint: 'PowerPoint presentation', text: 'Text file', markdown: 'Markdown file' };
 /** For the file picker. */
-export const ACCEPT = 'application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,.txt,text/markdown,.md,.markdown';
+export const ACCEPT = 'application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,.txt,text/markdown,.md,.markdown';
 
 // The same limits as src-tauri/src/storage.rs.
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_WORD_BYTES = 50 * 1024 * 1024;
+const MAX_POWERPOINT_BYTES = 200 * 1024 * 1024; // mostly pictures, which aren't unpacked
 
 /** True for a file name Undercue can import. */
-export const canImport = (fileName: string) => /\.(pdf|docx|txt|md|markdown)$/i.test(fileName);
+export const canImport = (fileName: string) => /\.(pdf|docx|pptx|txt|md|markdown)$/i.test(fileName);
 
 /** A PDF is known by its contents, other files by their name.
  * Throws for anything else. */
@@ -26,9 +27,16 @@ export function sourceKind(fileName: string, bytes: Uint8Array): SourceKind {
     throw new Error('This file does not look like a Word document.');
   }
   if (/\.doc$/i.test(fileName)) throw new Error('This is the older Word format. Open it in Word and save it as .docx.');
+  if (/\.pptx$/i.test(fileName)) {
+    if (bytes.length > MAX_POWERPOINT_BYTES) throw new Error('This PowerPoint presentation is larger than 200 MB.');
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) return 'powerpoint';
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error('This PowerPoint presentation has a password or is in the older format. Remove the password in PowerPoint, or save it as .pptx.');
+    throw new Error('This file does not look like a PowerPoint presentation.');
+  }
+  if (/\.ppt$/i.test(fileName)) throw new Error('This is the older PowerPoint format. Open it in PowerPoint and save it as .pptx.');
   if (/\.txt$/i.test(fileName)) return 'text';
   if (/\.(md|markdown)$/i.test(fileName)) return 'markdown';
-  throw new Error('Please choose a PDF, Word (.docx), text (.txt) or Markdown (.md) file.');
+  throw new Error('Please choose a PDF, Word (.docx), PowerPoint (.pptx), text (.txt) or Markdown (.md) file.');
 }
 
 /** Reads UTF-8, UTF-16 with its marker, or the older Windows encoding. */

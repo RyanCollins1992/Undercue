@@ -231,7 +231,7 @@ describe('telling files apart', () => {
   });
   it('refuses anything else, saying what does work', () => {
     expect(() => sourceKind('x.pdf', bytes('hi'))).toThrow(/does not look like a PDF/);
-    expect(() => sourceKind('x.pptx', bytes('PK'))).toThrow(/PDF, Word \(\.docx\), text \(\.txt\) or Markdown \(\.md\)/);
+    expect(() => sourceKind('x.odt', bytes('PK'))).toThrow(/PDF, Word \(\.docx\), PowerPoint \(\.pptx\), text \(\.txt\) or Markdown \(\.md\)/);
   });
   it('a script saved before this existed counts as coming from a PDF', () => {
     const d = md('x');

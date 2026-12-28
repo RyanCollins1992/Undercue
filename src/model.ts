@@ -31,7 +31,7 @@ export interface Section {
   pages: number[];
 }
 
-export type SourceKind = 'pdf' | 'word' | 'text' | 'markdown';
+export type SourceKind = 'pdf' | 'word' | 'powerpoint' | 'text' | 'markdown';
 
 export interface SourceInfo {
   /** What the script was made from. Missing in older scripts, which came from a PDF. */
@@ -231,7 +231,7 @@ export function mergePrefs(raw: unknown): Prefs {
 // Like a Pydantic model: every demo read from disk is checked and normalised,
 // so a damaged or hand-edited file can never crash the editor or teleprompter.
 
-const SOURCE_KINDS: SourceKind[] = ['pdf', 'word', 'text', 'markdown'];
+const SOURCE_KINDS: SourceKind[] = ['pdf', 'word', 'powerpoint', 'text', 'markdown'];
 const KINDS: SectionKind[] = ['intro', 'main', 'conclusion', 'reference'];
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
