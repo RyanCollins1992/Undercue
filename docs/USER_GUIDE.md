@@ -3,15 +3,17 @@
 ## 1. Add a script
 
 1. Open **Undercue**.
-2. Click **New blank** to type your own script, or **Import PDF** (or drag a PDF into the window) to start from a document.
-3. Undercue reads the PDF on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
+2. Click **New blank** to type your own script, or **Import file** (or drag a file into the window) to start from a PDF, text (`.txt`) or Markdown (`.md`) file.
+3. Undercue reads the file on your computer, finds the sections and builds the script. Scanned PDFs are read with offline OCR, which is slower and less accurate.
 4. The editor opens. Check anything marked with an amber **review** note.
 
-Each script keeps its own sections. The original PDF is stored separately and is never modified.
+Each script keeps its own sections. The original file is stored separately and is never modified.
 
-**Name:** Undercue uses the PDF's title. If the title is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
+**Name:** Undercue uses the document's title. If there isn't one, or it is generic (e.g. "Demo plan"), it uses the subtitle or the file name. Click the name at the top of the editor to change it.
 
 ## 2. What the importer produces
+
+### From a PDF
 
 | Part of your PDF | Where it goes |
 |---|---|
@@ -30,6 +32,24 @@ Each script keeps its own sections. The original PDF is stored separately and is
 
 If no headings are found, Undercue creates one section per page and tells you.
 
+### From a text or Markdown file
+
+Your words go into the speaking script in the order you wrote them.
+
+| Part of your file | Where it goes |
+|---|---|
+| A single `#` heading at the top | The name of the script |
+| The next level of heading (e.g. `##`) | One section each. "(about 2 minutes)" sets the planned time, as in a PDF |
+| Smaller headings | A **▸ Cue** in the script |
+| `---` on a line of its own, if there are no headings | Starts a new section. In a `.txt` file, a gap of two or more empty lines does too |
+| Tables | Key points, each cell with its column's heading, and a note to check them. "Do / Say" tables work as in a PDF |
+| TBC / TBD / TODO | A review flag |
+
+- **Files with "Say:" lines** (or a "Say" column in a table) are treated as a plan: they are sorted into script, actions, key points and reminders, as in the PDF table above.
+- **Markdown:** bold, italic, lists and tick boxes are kept. A link keeps its words but not its address. Images are left out, with a note, and so are settings lines at the top of the file. HTML is shown as plain text, except comments (`<!-- -->`), which are left out.
+- **Text files** are taken as they are, apart from `#` headings, underlined headings and lists. A line that looks wrapped (50 to 100 characters, not ending a sentence) is joined to the next one.
+- Files can be up to 2 MB.
+
 ## 3. Edit the script
 
 - **Sections sidebar.** Drag to reorder, or use the ↑ ↓ buttons. **+** adds a section after the selected one.
@@ -38,7 +58,7 @@ If no headings are found, Undercue creates one section per page and tells you.
 - **Formatting.** Bold, italic, highlight (important phrases), heading, **▸ Cue** (an on-screen step inside the script), bullet and numbered lists, undo/redo. Copy and paste work as usual.
 - Changes save automatically ("Saved" appears next to the name).
 - **Preview** shows every section as it will appear in Full Notes mode.
-- **Source PDF menu.** **Replace PDF** stores a new source without changing your script. **Rebuild script from PDF** re-runs the conversion, and can keep a copy of your edited version first.
+- **Source file menu.** **Replace file** stores a new source without changing your script. **Rebuild script from file** re-runs the conversion, and can keep a copy of your edited version first.
 
 ### AI assistant (optional)
 
@@ -104,7 +124,7 @@ These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts.
 
 ## 5. Library
 
-On a script card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and stored PDF) and Delete (asks first).
+On a script card: **Present**, **Edit script**, and **⋯** for Rename, Duplicate (copies the script and the stored file) and Delete (asks first).
 
 ## 6. Before you present
 

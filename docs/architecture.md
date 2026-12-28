@@ -7,17 +7,17 @@ flowchart TB
   user(["You"])
 
   subgraph pc["Your computer"]
-    pdf["PDF you choose"]
+    file["PDF, text or Markdown<br/>file you choose"]
     mic["Microphone"]
     ai["Local AI program, such as Ollama<br/>(optional)"]
 
     subgraph app["Undercue"]
-      main["Main window<br/>library, editor, Settings,<br/>PDF import, AI assistant"]
+      main["Main window<br/>library, editor, Settings,<br/>import, AI assistant"]
       prompter["Teleprompter window<br/>presenting, voice following"]
       native["Native code (Rust)<br/>files, hotkeys, tray icon,<br/>capture protection, AI gateway"]
     end
 
-    store[("App data folder<br/>scripts, PDFs, settings, AI log")]
+    store[("App data folder<br/>scripts, original files,<br/>settings, AI log")]
     windows["Windows"]
     meeting["Your meeting app"]
   end
@@ -25,7 +25,7 @@ flowchart TB
   others(["People in your call"])
   tool["AI tool of your choice<br/>(may be online)"]
 
-  pdf --> main
+  file --> main
   mic -->|"only when switched on"| prompter
   main <-->|"allowed commands and events"| native
   prompter <-->|"allowed commands and events"| native
@@ -42,11 +42,11 @@ Dotted lines are the ways your words can leave the computer.
 
 ## The parts
 
-- **Main window** (`src/App.tsx`, `src/screens/`): manages scripts and settings. It also reads PDFs, with text recognition for scanned pages (`src/lib/importer.ts`, `src/lib/pdf/`), and runs the AI assistant (`src/lib/ai/`).
+- **Main window** (`src/App.tsx`, `src/screens/`): manages scripts and settings. It also makes scripts from PDFs, with text recognition for scanned pages (`src/lib/importer.ts`, `src/lib/pdf/`), and from text and Markdown files (`src/lib/text/`), and runs the AI assistant (`src/lib/ai/`).
 - **Teleprompter window** (`src/prompter/`): shows a script and saves your place. Speech recognition runs here (`src/lib/voice/`), from files built into the app.
 - **Native code** (`src-tauri/src/`): the only part that touches script files, hotkeys or the AI connection.
   - `lib.rs`: start-up, one copy at a time, quitting, and web permissions (only the teleprompter may use the microphone)
-  - `storage.rs`: scripts, PDFs and settings
+  - `storage.rs`: scripts, the original files and settings
   - `safety.rs`: hotkeys, hiding, click-through and staying on top
   - `capture.rs`: capture protection
   - `tray.rs`: the icon next to the clock
@@ -61,7 +61,7 @@ Everything is in one folder, `%LOCALAPPDATA%\<identifier>\`, where the identifie
 | File | What it holds |
 |---|---|
 | `demos\<id>\demo.json` | one script |
-| `demos\<id>\source.pdf` | an exact copy of the PDF last imported or attached, if any |
+| `demos\<id>\source.pdf`, `source.txt` or `source.md` | an exact copy of the file last imported or attached, if any |
 | `prefs.json` | settings, window positions and your place in each script |
 | `ai-log.jsonl` | AI timings and results. It holds the text only if you turn that on. Past 2 MB it moves to `ai-log.1.jsonl`, replacing the last one |
 | `EBWebView\` | WebView2's own files, including the unpacked speech model |
@@ -79,7 +79,7 @@ Scripts and settings each have a backup beside them (`.bak`), and a damaged file
 
 ## Planned, not built yet
 
-- Importing text, Markdown, Word and PowerPoint files. Only PDF import exists today.
+- Importing Word and PowerPoint files.
 - Rehearsal reports and a first-run meeting check.
 - Signed installers.
 

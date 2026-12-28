@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Demo, Prefs } from './model';
 import { blankDemo, DEFAULT_PREFS, runSections, uid } from './model';
 import { store } from './lib/store';
+import { ACCEPT, canImport, sourceKind } from './lib/source';
 import { subscribe, send } from './lib/events';
 import { prefsNoticeText, updatePrefs } from './lib/prefs';
 import { hint, iconHint } from './lib/hints';
@@ -23,7 +24,7 @@ export default function App() {
 
 export interface AppActions {
   importFile(file: File): Promise<void>;
-  pickPdf(): Promise<File | null>;
+  pickFile(): Promise<File | null>;
   createBlank(): Promise<void>;
   open(id: string): void;
   rename(d: Demo): Promise<void>;
@@ -97,8 +98,13 @@ function Shell() {
   }, []);
 
   const runImport = useCallback(async (bytes: Uint8Array, fileName: string) => {
-    setProgress({ message: 'Opening PDF', fraction: 0 });
+    setProgress({ message: `Opening ${fileName}`, fraction: 0 });
     try {
+      const kind = sourceKind(fileName, bytes);
+      if (kind !== 'pdf') {
+        const { importText } = await import('./lib/text/import');
+        return importText(bytes, fileName, kind);
+      }
       const { importPdf } = await import('./lib/importer');
       return await importPdf(bytes, fileName, (message, fraction) => setProgress({ message, fraction }));
     } catch (e) {
@@ -111,12 +117,11 @@ function Shell() {
 
   const actions: AppActions = {
     async importFile(file) {
-      if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { dlg.toast('Please choose a PDF file.', 'error'); return; }
       const bytes = new Uint8Array(await file.arrayBuffer());
       const demo = await runImport(bytes, file.name);
       if (!demo) return;
       try {
-        await store.savePdf(demo.id, bytes);
+        await store.saveSource(demo.id, demo.source?.kind ?? 'pdf', bytes);
         await store.saveDemo(demo);
         await refresh();
         const n = runSections(demo).length;
@@ -124,7 +129,7 @@ function Shell() {
         setRoute({ name: 'editor', id: demo.id });
       } catch (e) { dlg.toast(`Could not save: ${errMsg(e)}`, 'error'); }
     },
-    pickPdf() {
+    pickFile() {
       return new Promise(resolve => { pickResolver.current = resolve; fileInput.current?.click(); });
     },
     async createBlank() {
@@ -149,7 +154,7 @@ function Shell() {
       const now = new Date().toISOString();
       const copy: Demo = { ...structuredClone(src), id: uid(), name: `${src.name} (copy)`, createdAt: now, updatedAt: now };
       copy.sections = copy.sections.map(s => ({ ...s, id: uid() }));
-      await store.copyPdf(src.id, copy.id);
+      await store.copySource(src.id, copy.id);
       await store.saveDemo(copy);
       await refresh();
       dlg.toast(`Duplicated as “${copy.name}”`);
@@ -157,7 +162,7 @@ function Shell() {
     async remove(d) {
       const ok = await dlg.confirm({
         title: `Delete “${d.name}”?`,
-        body: <p>This permanently deletes the presenter script and the stored copy of the PDF from this computer. Your original PDF file is not touched. This cannot be undone.</p>,
+        body: <p>This permanently deletes the presenter script and any stored copy of the file you imported from this computer. Your original file is not touched. This cannot be undone.</p>,
         confirmLabel: 'Delete', danger: true,
       });
       if (!ok) return;
@@ -191,9 +196,10 @@ function Shell() {
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    const f = [...e.dataTransfer.files].find(x => /\.pdf$/i.test(x.name));
+    const f = [...e.dataTransfer.files].find(x => canImport(x.name));
     if (f && route.name === 'home') actions.importFile(f);
-    else if (f) dlg.toast('Go back to the library to import a new PDF, or use Replace PDF here.', 'error');
+    else if (f) dlg.toast('Go back to the library to import a new file, or use Replace file here.', 'error');
+    else if (e.dataTransfer.files.length) dlg.toast('Undercue can import PDF, text (.txt) and Markdown (.md) files.', 'error');
   };
 
   return (
@@ -237,11 +243,11 @@ function Shell() {
       </main>
 
       {dragging && route.name === 'home' && (
-        <div className="drop-overlay"><div><Icon name="upload" size={28} /><p>Drop your PDF to import it</p></div></div>
+        <div className="drop-overlay"><div><Icon name="upload" size={28} /><p>Drop your PDF, text or Markdown file to import it</p></div></div>
       )}
       {progress && <ProgressOverlay {...progress} />}
       {settings && <SettingsModal prefs={prefs} onChange={setPrefs} onClose={() => setSettings(false)} />}
-      <input ref={fileInput} type="file" accept="application/pdf,.pdf" hidden
+      <input ref={fileInput} type="file" accept={ACCEPT} hidden
         onChange={e => {
           const f = e.target.files?.[0] ?? null; e.target.value = '';
           const r = pickResolver.current; pickResolver.current = null;

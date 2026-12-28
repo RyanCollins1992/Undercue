@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Demo, Prefs, ReviewFlag, Section, SectionKind } from '../model';
+import type { Demo, Prefs, ReviewFlag, Section, SectionKind, SourceKind } from '../model';
 import { blankSection, runSections } from '../model';
 import { store } from '../lib/store';
+import { decodeText, KIND_NAME, sourceKind } from '../lib/source';
 import { send } from '../lib/events';
 import type { AppActions } from '../App';
 import { errMsg } from '../App';
@@ -93,7 +94,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   const deleteSection = async () => {
     if (!section) return;
     if (demo.sections.length === 1) { dlg.toast('A script needs at least one section.', 'error'); return; }
-    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its words and notes will be removed from this script. The original PDF is not changed.</p>, confirmLabel: 'Delete section', danger: true });
+    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its words and notes will be removed from this script. The original file is not changed.</p>, confirmLabel: 'Delete section', danger: true });
     if (!ok) return;
     const nextSel = demo.sections[idx + 1]?.id ?? demo.sections[idx - 1]?.id ?? null;
     update(d => ({ ...d, sections: d.sections.filter(s => s.id !== section.id) }), true);
@@ -136,36 +137,44 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
 
   const dismissFlag = (f: ReviewFlag) => setSection({ flags: section!.flags.filter(x => x.id !== f.id) });
 
-  const replacePdf = async () => {
-    const f = await actions.pickPdf();
+  const replaceFile = async () => {
+    const f = await actions.pickFile();
     if (!f) return;
     const bytes = new Uint8Array(await f.arrayBuffer());
-    if (!(bytes[0] === 0x25 && bytes[1] === 0x50)) { dlg.toast('That file is not a PDF.', 'error'); return; }
-    await store.savePdf(demo.id, bytes);
-    update(d => ({ ...d, source: { fileName: f.name, sizeBytes: bytes.length, pageCount: d.source?.pageCount ?? 0, importedAt: new Date().toISOString(), ocrUsed: false } }));
-    const again = await dlg.confirm({ title: 'Source PDF replaced', body: <p>Your current script has not changed. Do you want to rebuild the script from the new PDF now?</p>, confirmLabel: 'Rebuild script' });
+    let kind: SourceKind;
+    try {
+      kind = sourceKind(f.name, bytes);
+      if (kind !== 'pdf') decodeText(bytes);
+      await store.saveSource(demo.id, kind, bytes);
+    } catch (e) { dlg.toast(errMsg(e), 'error'); return; }
+    // Saved at once: the script must say which kind of file is now stored with it.
+    const source = { kind, fileName: f.name, sizeBytes: bytes.length, pageCount: 0, importedAt: new Date().toISOString(), ocrUsed: false };
+    update(d => ({ ...d, source }));
+    latest.current = { ...(latest.current ?? demo), source };
+    await flush();
+    const again = await dlg.confirm({ title: 'Source file replaced', body: <p>Your current script has not changed. Do you want to rebuild the script from the new file now?</p>, confirmLabel: 'Rebuild script' });
     if (again) await reprocess(bytes, f.name);
-    else dlg.toast('PDF replaced. Use Rebuild script any time.');
+    else dlg.toast('File replaced. Use Rebuild script any time.');
   };
 
   const reprocess = async (bytesIn?: Uint8Array, fileName?: string) => {
     let bytes = bytesIn;
     if (!bytes) {
       const ok = await dlg.confirm({
-        title: 'Rebuild script from the PDF?',
-        body: <p>This replaces the current script and sections with a fresh conversion of the stored PDF. Your edits will be lost unless you keep a copy.</p>,
+        title: 'Rebuild script from the file?',
+        body: <p>This replaces the current script and sections with a fresh conversion of the stored file. Your edits will be lost unless you keep a copy.</p>,
         checkbox: 'Keep a copy of my current version first', confirmLabel: 'Rebuild',
       });
       if (!ok) return;
       if (ok.checked) await actions.duplicate(demo);
-      try { bytes = await store.readPdf(demo.id); } catch (e) { dlg.toast(errMsg(e), 'error'); return; }
+      try { bytes = await store.readSource(demo.id, demo.source?.kind ?? 'pdf'); } catch (e) { dlg.toast(errMsg(e), 'error'); return; }
     }
     await flush();
     const fresh = await actions.runImport(bytes, fileName ?? demo.source?.fileName ?? 'source.pdf');
     if (!fresh) return;
     update(d => ({ ...d, sections: fresh.sections, notes: fresh.notes, source: fresh.source }), true);
     setSel(fresh.sections[0]?.id ?? null);
-    dlg.toast('Script rebuilt from the PDF.');
+    dlg.toast('Script rebuilt from the file.');
   };
 
   const run = runSections(demo);
@@ -180,7 +189,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
           onBlur={() => { if (!demo.name.trim()) update(d => ({ ...d, name: 'Untitled script' })); }} />
         <span className={`save-state ${saving}`}>{saving === 'saving' ? 'Saving…' : saving === 'error' ? 'Not saved' : 'Saved'}</span>
         <div className="topbar-spacer" />
-        <SourceMenu demo={demo} onReplace={replacePdf} onReprocess={() => reprocess()} />
+        <SourceMenu demo={demo} onReplace={replaceFile} onReprocess={() => reprocess()} />
         <div className="seg" role="tablist" aria-label="View">
           <button role="tab" aria-selected={!preview} className={!preview ? 'on' : ''} {...hint('Edit', 'Change the wording of this script.')} onClick={() => setPreview(false)}><Icon name="edit" size={14} />Edit</button>
           <button role="tab" aria-selected={preview} className={preview ? 'on' : ''} {...hint('Preview', 'Read the whole script as it will be presented.')} onClick={async () => { await flush(); setPreview(true); }}><Icon name="eye" size={14} />Preview</button>
@@ -264,7 +273,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
                 <label className="minutes small">Planned
                   <input type="number" min={0} max={240} step={0.5} value={section.minutes ?? ''} placeholder="–"
                     onChange={e => setSection({ minutes: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} />min</label>
-                {section.pages.length > 0 && <span className="muted small">PDF page {section.pages.join(', ')}</span>}
+                {section.pages.length > 0 && demo.source?.kind === 'pdf' && <span className="muted small">PDF page {section.pages.join(', ')}</span>}
               </div>
 
               {aiUndo && aiUndo.sectionId === section.id && (
@@ -317,14 +326,14 @@ function SourceMenu({ demo, onReplace, onReprocess }: { demo: Demo; onReplace: (
   }, [open]);
   return (
     <div className="source-menu" ref={ref}>
-      <button className="btn ghost" onClick={() => setOpen(o => !o)} {...hint('Source PDF', demo.source ? 'The PDF this script came from. Replace it or rebuild the script from it.' : 'This script has no PDF. Click to attach one.')}>
-        <Icon name="file" size={14} /><span className="truncate">{demo.source?.fileName ?? 'No PDF'}</span><Icon name="chevronDown" size={13} />
+      <button className="btn ghost" onClick={() => setOpen(o => !o)} {...hint('Source file', demo.source ? 'The file this script came from. Replace it or rebuild the script from it.' : 'This script has no file. Click to attach one.')}>
+        <Icon name="file" size={14} /><span className="truncate">{demo.source?.fileName ?? 'No file'}</span><Icon name="chevronDown" size={13} />
       </button>
       {open && (
         <div className="menu right" role="menu">
-          {demo.source && <div className="menu-info small muted">{demo.source.pageCount} pages · {(demo.source.sizeBytes / 1024).toFixed(0)} KB{demo.source.ocrUsed ? ' · OCR' : ''}<br />Imported {new Date(demo.source.importedAt).toLocaleString()}</div>}
-          <button role="menuitem" onClick={() => { setOpen(false); onReplace(); }}><Icon name="upload" />{demo.source ? 'Replace PDF…' : 'Attach PDF…'}</button>
-          <button role="menuitem" disabled={!demo.source} onClick={() => { setOpen(false); onReprocess(); }}><Icon name="refresh" />Rebuild script from PDF…</button>
+          {demo.source && <div className="menu-info small muted">{demo.source.pageCount > 0 ? `${demo.source.pageCount} page${demo.source.pageCount === 1 ? '' : 's'}` : KIND_NAME[demo.source.kind ?? 'pdf']} · {(demo.source.sizeBytes / 1024).toFixed(0)} KB{demo.source.ocrUsed ? ' · OCR' : ''}<br />Imported {new Date(demo.source.importedAt).toLocaleString()}</div>}
+          <button role="menuitem" onClick={() => { setOpen(false); onReplace(); }}><Icon name="upload" />{demo.source ? 'Replace file…' : 'Attach file…'}</button>
+          <button role="menuitem" disabled={!demo.source} onClick={() => { setOpen(false); onReprocess(); }}><Icon name="refresh" />Rebuild script from file…</button>
         </div>
       )}
     </div>

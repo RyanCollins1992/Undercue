@@ -10,14 +10,15 @@
 //! demos/<id>/demo.json       presenter script + section structure
 //! demos/<id>/demo.json.bak   a recent good version of the script, kept at each save
 //! demos/<id>/demo.damaged.json  the last damaged script file, kept for inspection
-//! demos/<id>/source.pdf      original PDF exactly as imported (never modified)
+//! demos/<id>/source.pdf      original file exactly as imported (never modified):
+//!                            source.pdf, source.txt or source.md
 //! ```
 //!
 //! Every path is built from a validated demo id, so the frontend can never
 //! read or write outside this folder.
 //!
 //! The file commands run off the main thread (`#[tauri::command(async)]`), so
-//! reading or saving a large PDF never freezes the windows or delays the safety
+//! reading or saving a large file never freezes the windows or delays the safety
 //! hotkeys. Commands that change files take one shared write lock, so writes
 //! still happen one at a time, exactly as when they ran on the main thread.
 
@@ -31,6 +32,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager};
 
 const MAX_PDF_BYTES: usize = 200 * 1024 * 1024; // 200 MB
+const MAX_TEXT_BYTES: usize = 2 * 1024 * 1024; // 2 MB
 const MAX_JSON_BYTES: usize = 20 * 1024 * 1024; // 20 MB
 
 /// Held by every command that creates, replaces or deletes files.
@@ -229,7 +231,8 @@ fn read_script(dir: &Path) -> Result<(Value, Option<Repair>), ScriptError> {
 fn delete_script(dir: &Path) -> Result<(), String> {
     let _scripts = SCRIPTS_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let _guard = write_lock();
-    for name in [SCRIPT_BACKUP, SCRIPT_DAMAGED, "source.pdf", SCRIPT_FILE] {
+    let sources = SourceKind::ALL.map(SourceKind::file);
+    for name in [SCRIPT_BACKUP, SCRIPT_DAMAGED].into_iter().chain(sources).chain([SCRIPT_FILE]) {
         match fs::remove_file(dir.join(name)) {
             Err(e) if e.kind() != ErrorKind::NotFound => return Err(format!("Could not delete: {e}")),
             _ => {}
@@ -323,48 +326,104 @@ pub fn delete_demo(app: AppHandle, id: String) -> Result<(), String> {
     delete_script(&demo_dir(&app, &id)?)
 }
 
-/// Receives the PDF as a raw binary body (no JSON encoding), with the demo id
-/// in the `x-demo-id` header.
+/// The kinds of file a script can be made from. The names are fixed here, so
+/// the page can never choose a file name.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SourceKind {
+    Pdf,
+    Text,
+    Markdown,
+}
+
+impl SourceKind {
+    const ALL: [SourceKind; 3] = [SourceKind::Pdf, SourceKind::Text, SourceKind::Markdown];
+
+    fn parse(kind: &str) -> Result<Self, String> {
+        match kind {
+            "pdf" => Ok(SourceKind::Pdf),
+            "text" => Ok(SourceKind::Text),
+            "markdown" => Ok(SourceKind::Markdown),
+            _ => Err("Unknown kind of file".into()),
+        }
+    }
+
+    fn file(self) -> &'static str {
+        match self {
+            SourceKind::Pdf => "source.pdf",
+            SourceKind::Text => "source.txt",
+            SourceKind::Markdown => "source.md",
+        }
+    }
+
+    fn check(self, bytes: &[u8]) -> Result<(), String> {
+        if self == SourceKind::Pdf {
+            if bytes.len() > MAX_PDF_BYTES {
+                return Err("PDF is larger than 200 MB".into());
+            }
+            if !bytes.starts_with(b"%PDF") {
+                return Err("This file does not look like a PDF".into());
+            }
+            return Ok(());
+        }
+        if bytes.len() > MAX_TEXT_BYTES {
+            return Err("Text file is larger than 2 MB".into());
+        }
+        // Only UTF-16 text, which starts with one of these marks, has zero bytes.
+        let utf16 = bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]);
+        if !utf16 && bytes.contains(&0) {
+            return Err("This is not a text file".into());
+        }
+        Ok(())
+    }
+}
+
+/// Stores the imported file. A script has one, so an earlier one of another
+/// kind goes, but only once the new one is safe.
+fn store_source(dir: &Path, kind: SourceKind, bytes: &[u8]) -> Result<(), String> {
+    kind.check(bytes)?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    atomic_write(&dir.join(kind.file()), bytes)?;
+    let _guard = write_lock();
+    for other in SourceKind::ALL.into_iter().filter(|other| *other != kind) {
+        let _ = fs::remove_file(dir.join(other.file()));
+    }
+    Ok(())
+}
+
+fn copy_source(from: &Path, to: &Path) -> Result<(), String> {
+    let _guard = write_lock();
+    for name in SourceKind::ALL.map(SourceKind::file) {
+        if from.join(name).exists() {
+            fs::create_dir_all(to).map_err(|e| e.to_string())?;
+            fs::copy(from.join(name), to.join(name)).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// Receives the imported file as a raw binary body (no JSON encoding), with
+/// the demo id and the kind of file in the headers.
 #[tauri::command(async)]
-pub fn save_source_pdf(app: AppHandle, request: Request<'_>) -> Result<(), String> {
-    let id = request
-        .headers()
-        .get("x-demo-id")
-        .and_then(|v| v.to_str().ok())
-        .ok_or("Missing demonstration id")?
-        .to_string();
+pub fn save_source_file(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok());
+    let id = header("x-demo-id").ok_or("Missing demonstration id")?;
+    let kind = SourceKind::parse(header("x-source-kind").ok_or("Missing kind of file")?)?;
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected PDF bytes".into());
+        return Err("Expected the bytes of a file".into());
     };
-    if bytes.len() > MAX_PDF_BYTES {
-        return Err("PDF is larger than 200 MB".into());
-    }
-    if !bytes.starts_with(b"%PDF") {
-        return Err("This file does not look like a PDF".into());
-    }
-    let dir = demo_dir(&app, &id)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    atomic_write(&dir.join("source.pdf"), bytes)
+    store_source(&demo_dir(&app, id)?, kind, bytes)
 }
 
 #[tauri::command(async)]
-pub fn read_source_pdf(app: AppHandle, id: String) -> Result<Response, String> {
-    let file = demo_dir(&app, &id)?.join("source.pdf");
-    let bytes = fs::read(&file).map_err(|_| "No source PDF stored for this demonstration".to_string())?;
+pub fn read_source_file(app: AppHandle, id: String, kind: String) -> Result<Response, String> {
+    let file = demo_dir(&app, &id)?.join(SourceKind::parse(&kind)?.file());
+    let bytes = fs::read(&file).map_err(|_| "The original file is not stored with this script".to_string())?;
     Ok(Response::new(bytes))
 }
 
 #[tauri::command(async)]
-pub fn copy_source_pdf(app: AppHandle, from_id: String, to_id: String) -> Result<(), String> {
-    let from = demo_dir(&app, &from_id)?.join("source.pdf");
-    if !from.exists() {
-        return Ok(());
-    }
-    let to_dir = demo_dir(&app, &to_id)?;
-    fs::create_dir_all(&to_dir).map_err(|e| e.to_string())?;
-    let _guard = write_lock();
-    fs::copy(&from, to_dir.join("source.pdf")).map_err(|e| e.to_string())?;
-    Ok(())
+pub fn copy_source_file(app: AppHandle, from_id: String, to_id: String) -> Result<(), String> {
+    copy_source(&demo_dir(&app, &from_id)?, &demo_dir(&app, &to_id)?)
 }
 
 /// Applies a JSON merge patch (RFC 7396): objects are merged key by key, `null`
@@ -501,8 +560,9 @@ pub fn data_dir(app: AppHandle) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        atomic_write, delete_script, list_in, load_in, merge_patch, read_library, read_prefs, read_script, save_script,
-        update_prefs_in, valid_id, PrefsNotice, Repair, ScriptError, ScriptProblem, Unreadable,
+        atomic_write, copy_source, delete_script, list_in, load_in, merge_patch, read_library, read_prefs, read_script,
+        save_script, store_source, update_prefs_in, valid_id, PrefsNotice, Repair, ScriptError, ScriptProblem, SourceKind,
+        Unreadable, MAX_TEXT_BYTES, SCRIPT_FILE,
     };
     use serde_json::{json, Value};
     use std::fs;
@@ -823,6 +883,73 @@ mod tests {
         delete_script(&folder).unwrap();
         assert!(!folder.exists());
         delete_script(&folder).unwrap(); // already gone
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn files_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_script_keeps_one_original_file_exactly_as_imported() {
+        let dir = temp_folder("source-kinds");
+        // From a version that only knew PDFs.
+        fs::write(dir.join("source.pdf"), b"%PDF old").unwrap();
+        for (kind, bytes, name) in [
+            ("markdown", &b"# Toast\r\n"[..], "source.md"),
+            ("text", &b"\xff\xfeH\0i\0"[..], "source.txt"),
+            ("pdf", &b"%PDF new"[..], "source.pdf"),
+        ] {
+            store_source(&dir, SourceKind::parse(kind).unwrap(), bytes).unwrap();
+            assert_eq!(files_in(&dir), [name]);
+            assert_eq!(fs::read(dir.join(name)).unwrap(), bytes);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_is_not_what_it_says_is_refused_and_the_old_one_kept() {
+        let dir = temp_folder("source-refused");
+        store_source(&dir, SourceKind::Text, b"Hello").unwrap();
+        for (kind, bytes) in [
+            (SourceKind::Pdf, b"Hello".to_vec()),
+            (SourceKind::Markdown, b"MZ\0\0".to_vec()),
+            (SourceKind::Text, vec![b'a'; MAX_TEXT_BYTES + 1]),
+        ] {
+            assert!(store_source(&dir, kind, &bytes).is_err(), "{kind:?}");
+        }
+        assert_eq!(files_in(&dir), ["source.txt"]);
+        assert_eq!(fs::read(dir.join("source.txt")).unwrap(), b"Hello");
+        for name in ["", "exe", "../pdf", "PDF"] {
+            assert!(SourceKind::parse(name).is_err(), "{name}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn duplicating_and_deleting_cover_every_kind_of_original() {
+        let dir = temp_folder("source-copy");
+        for kind in SourceKind::ALL {
+            let (from, to) = (dir.join("from"), dir.join("to"));
+            store_source(&from, kind, b"%PDF").unwrap();
+            copy_source(&from, &to).unwrap();
+            assert_eq!(files_in(&to), [kind.file()]);
+            // A file in use stops the delete, and the script stays to delete again.
+            save_script(&to, &script("to", "Toast")).unwrap();
+            fs::remove_file(to.join(kind.file())).unwrap();
+            fs::create_dir(to.join(kind.file())).unwrap();
+            assert!(delete_script(&to).is_err(), "{kind:?}");
+            assert!(to.join(SCRIPT_FILE).exists(), "{kind:?}");
+            fs::remove_dir(to.join(kind.file())).unwrap();
+            delete_script(&to).unwrap();
+            assert!(!to.exists());
+        }
+        // A script written from scratch has nothing to copy.
+        fs::create_dir(dir.join("blank")).unwrap();
+        copy_source(&dir.join("blank"), &dir.join("to")).unwrap();
+        assert!(!dir.join("to").exists());
         fs::remove_dir_all(&dir).unwrap();
     }
 

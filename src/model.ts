@@ -19,7 +19,7 @@ export interface Section {
   title: string;
   kind: SectionKind;
   optional?: boolean;
-  /** Planned duration in minutes, if the PDF states one. */
+  /** Planned duration in minutes, if the file states one. */
   minutes?: number;
   /** Rich text (HTML subset produced by the editor). */
   script: string;
@@ -31,7 +31,11 @@ export interface Section {
   pages: number[];
 }
 
+export type SourceKind = 'pdf' | 'text' | 'markdown';
+
 export interface SourceInfo {
+  /** What the script was made from. Missing in older scripts, which came from a PDF. */
+  kind?: SourceKind;
   fileName: string;
   sizeBytes: number;
   pageCount: number;
@@ -251,6 +255,7 @@ export function validateDemo(raw: unknown): Demo | null {
     createdAt: str(r.createdAt, new Date(0).toISOString()),
     updatedAt: str(r.updatedAt, new Date(0).toISOString()),
     source: src && typeof src === 'object' ? {
+      kind: src.kind === 'text' || src.kind === 'markdown' ? src.kind : 'pdf',
       fileName: str(src.fileName, 'source.pdf'), sizeBytes: num(src.sizeBytes) ?? 0,
       pageCount: num(src.pageCount) ?? 0, importedAt: str(src.importedAt), ocrUsed: !!src.ocrUsed,
     } : undefined,
