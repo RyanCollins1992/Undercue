@@ -74,7 +74,7 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
           <h3>Your data</h3>
           <p className="muted small">Everything is stored only on this computer, in:</p>
           <code className="path">{dir}</code>
-          <p className="muted small">Undercue works fully offline. It makes no network connections, sends no telemetry and has no account or sign-in.</p>
+          <p className="muted small">Undercue works offline, sends no telemetry and has no account or sign-in. Its only connection is to an AI program on this computer, and only if you turn on Local model.</p>
         </section>
       </div>
     </Modal>

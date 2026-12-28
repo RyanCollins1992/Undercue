@@ -132,7 +132,7 @@ Results on Windows 11 Pro 26H2, Node 24, WebView2 159.0.4402.78:
 - Voice-following benchmark: in all 8 scenarios the position was never ahead of the speaker (0 words), and it ended at most 1 word behind. Before a fix found by this benchmark, an interruption containing script words ("the claim… the policy") pushed it 7 words ahead.
 - End-to-end on the real Tauri app (Linux, WebKitGTK, Xvfb): **30/30 passed**. The 13 new checks: control bar in the main window; Meeting Mode opens in the same window; meeting header; smart prompts with the full script hidden for voice following; prompts and keywords contain only script words; script view saved; layout panel (webcam presets, microphone); panic hide blanks the script; main bar shows hidden; Show restores; End closes the window and the bar; reopening registers the hotkeys again without an "in use" warning.
 - Voice following in Meeting Mode, Keywords view: Chromium, real Vosk model, app CSP, network blocked, fake microphone playing synthetic speech. The highlighted line moved through all four paragraphs in order, the pace showed 151 wpm for 150 wpm speech, and there were no console errors.
-- `cargo build` (Linux): no warnings. **The Windows and macOS capture code could not be compiled here** (no Windows/macOS target available). Build on Windows first; the GitHub Actions workflow does this.
+- `cargo build` (Linux): no warnings. **The Windows and macOS capture code could not be compiled in this session** (no Windows/macOS target available). The Windows code has been compiled and run since; see the Windows results above.
 
 ## Results from the first build session
 
@@ -147,9 +147,9 @@ Results on Windows 11 Pro 26H2, Node 24, WebView2 159.0.4402.78:
 
 Imported into **8 run-through sections**: Opening, Parts 1–6 (Part 6 marked optional) and Closing. Planned times were taken from the headings. There are **6 reference sections**: Overview, At a glance, If something goes wrong, Cheat sheet, Tough questions, Checklist. All Do / You should see / Say / How it works tables were converted row by row, including cells that wrap across several lines.
 
-## Not tested here — please test on your Windows laptop
+## Checks to do by hand
 
-The app was built and tested on Linux. These need a real Windows 10/11 machine:
+These need a real Windows 10 or 11 PC, and some need a meeting app or a second device. The results above say which have been done, in full or in part:
 
 | Area | How to test |
 |---|---|

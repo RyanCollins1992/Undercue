@@ -69,7 +69,7 @@ src/                 React + TypeScript UI
   lib/               storage, events, sanitiser, shortcuts, importer
   screens/           library, editor, settings
   prompter/          floating teleprompter window
-src-tauri/           Rust: local storage commands, capture exclusion, app setup
+src-tauri/           Rust: storage, safety hotkeys, screen-capture protection, tray icon, local AI connection, windows
 tests/               unit tests + sample files (tests/fixtures) + end-to-end tests of the real app (tests/e2e)
 scripts/             asset copy and speech-model checks, fixture generator
 docs/                user, build, security, dependency and testing documentation
