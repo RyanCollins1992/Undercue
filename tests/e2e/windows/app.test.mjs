@@ -111,6 +111,7 @@ describe('library and settings', () => {
     const id = await until('the new script', () => fs.readdirSync(path.join(DATA, 'demos')).find(d => d !== 'toast-1'), 60_000);
     const file = name => path.join(DATA, 'demos', id, name);
     await until('the original PDF', () => fs.readFileSync(file('source.pdf')).equals(fs.readFileSync(pdf)));
+    await until('the script', () => fs.existsSync(file('demo.json'))); // saved just after the PDF
     const made = () => JSON.parse(fs.readFileSync(file('demo.json'), 'utf8'));
     assert.equal(made().sections.filter(s => s.kind !== 'reference').length, 3);
     await until('the editor', () => app.main.run(() => !!document.querySelector('.editor-surface.large')));
