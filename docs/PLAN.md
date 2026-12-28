@@ -265,6 +265,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - Optional: a manual-trigger CI job on `windows-latest`.
 - **Tests:** this stage *is* tests.
 - **Manual check:** run `python tests/e2e/e2e.py` on this PC and get all pass.
+- **Result:** Windows got its own tests in `tests/e2e/windows` instead (`npm run e2e:build`, `npm run e2e`), and the Python ones stay for Linux. The planned route needed `tauri-driver` and an `msedgedriver` that matches each WebView2 update. The new tests talk to WebView2's debugging port from Node, so there is no new dependency. They run on every pull request. Focus after showing is still covered only by Rust tests and the manual checklist, because an end-to-end version depended on what else was happening on the PC. The AI assistant is not covered on Windows yet.
 
 ### Stage 11 — Text and Markdown import (S) · `feat/import-text-markdown`
 - **Goal:** import `.txt` and `.md` scripts. `#`/`##` headings (or blank-line blocks) become sections, and the same review flags apply.

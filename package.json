@@ -13,6 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run --exclude tests/ai.eval.test.ts",
     "typecheck": "tsc -b --noEmit",
+    "e2e:build": "tauri build --debug --no-bundle --config tests/e2e/windows/test-build.json -- --locked",
+    "e2e": "node --test --test-concurrency=1 --test-reporter=spec \"tests/e2e/windows/*.test.mjs\"",
     "tauri": "tauri",
     "eval:ai": "vitest run tests/ai.eval.test.ts"
   },
