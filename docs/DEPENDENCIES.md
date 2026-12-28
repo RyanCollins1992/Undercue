@@ -11,6 +11,7 @@ Every direct dependency is listed below. Exact versions, including transitive on
 | react, react-dom | 19.3.1 | MIT | User interface | github.com/facebook/react | None |
 | @tauri-apps/api | 2.13.0 | MIT / Apache-2.0 | Calls Undercue's own Rust commands; window control; events between Undercue's two windows | github.com/tauri-apps/tauri | Only what the capability files allow |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | Reads PDF text, fonts and page images | github.com/mozilla/pdf.js | None (eval disabled; fonts/cmaps bundled) |
+| fflate | 0.8.4 | MIT | Unpacks the text inside Word documents, which are zip files (loaded only when needed) | github.com/101arrowz/fflate | None. No install scripts and no packages of its own |
 | tesseract.js, tesseract.js-core | 7.0.0 | Apache-2.0 | Offline OCR for scanned pages (loaded only when needed) | github.com/naptha/tesseract.js | None. Its default CDN paths are overridden with bundled files |
 | @tesseract.js-data/eng | 1.0.0 (4.0.0_best_int model) | Package MIT; model data Apache-2.0 (Tesseract) | English OCR model | github.com/naptha/tessdata | None |
 | @tiptap/react, @tiptap/starter-kit, @tiptap/extension-highlight, @tiptap/pm | 3.35.1 | MIT | Rich-text script editor (built on ProseMirror) | github.com/ueberdosis/tiptap | None (link extension disabled) |
@@ -39,7 +40,7 @@ Tauri pulls in about 330 transitive crates (e.g. `tao`, `wry`, `webview2-com`, `
 | vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom | Compile and bundle the UI |
 | vitest | Unit tests |
 | tauri-build (Rust) | Build script |
-| Python: reportlab, pillow (`scripts/make-fixtures.py`); selenium + tauri-driver (`tests/e2e`) | Optional test tooling |
+| Python: reportlab, pillow (`scripts/make-fixtures.py`); python-docx (MIT, `scripts/make-docx-fixtures.py`); selenium + tauri-driver (`tests/e2e`) | Optional test tooling |
 
 ## System component (not bundled)
 

@@ -144,7 +144,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
     let kind: SourceKind;
     try {
       kind = sourceKind(f.name, bytes);
-      if (kind !== 'pdf') decodeText(bytes);
+      if (kind === 'text' || kind === 'markdown') decodeText(bytes);
       await store.saveSource(demo.id, kind, bytes);
     } catch (e) { dlg.toast(errMsg(e), 'error'); return; }
     // Saved at once: the script must say which kind of file is now stored with it.

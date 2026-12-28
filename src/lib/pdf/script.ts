@@ -57,8 +57,12 @@ const FIGURE_RE = /\b(figure|fig\.|screenshot|diagram|image|chart|graph|illustra
 
 function labelOf(runs: Run[]): { label: string; rest: Run[] } | null {
   const idx = runs.findIndex(r => r.text.trim());
+  if (idx < 0) return null;
+  // "**Say**: …" has its colon outside the bold.
+  if (runs[idx].bold && !runs[idx].text.includes(':') && runs[idx + 1]?.text.startsWith(':')) {
+    runs = runs.map((r, i) => (i === idx ? { ...r, text: `${r.text}:` } : i === idx + 1 ? { ...r, text: r.text.slice(1) } : r));
+  }
   const first = runs[idx];
-  if (!first) return null;
   const m = first.text.match(/^\s*(.{1,40}?):\s*/);
   if (!m || m[1].split(/\s+/).length > 6) return null;
   if (!first.bold && !KNOWN_LABEL.test(m[1].trim())) return null;
@@ -79,9 +83,10 @@ function bucketForLabel(label: string): Bucket | 'say+points' {
 }
 
 /** Splits text into a lead-in and the longest quoted passage, if any. */
-function splitQuote(runs: Run[]): { lead: Run[]; quote: Run[] } | null {
+function splitQuote(runs: Run[]): { lead: Run[]; quote: Run[]; after: Run[] } | null {
   const text = runsText(runs);
-  const m = text.match(/["“]([^"”]{25,})["”]/);
+  // Stops at the last closing mark: a search for one that isn't there is slow.
+  const m = text.slice(0, Math.max(text.lastIndexOf('"'), text.lastIndexOf('”')) + 1).match(/["“]([^"”]{25,})["”]/);
   if (!m || m.index === undefined) return null;
   const start = m.index;
   const end = start + m[0].length;
@@ -94,7 +99,7 @@ function splitQuote(runs: Run[]): { lead: Run[]; quote: Run[] } | null {
     }
     return out;
   };
-  return { lead: slice(0, start), quote: slice(start, end) };
+  return { lead: slice(0, start), quote: slice(start, end), after: slice(end, text.length) };
 }
 
 const box = (b: { checkbox?: boolean; checked?: boolean }) => (b.checked ? '☑ ' : b.checkbox ? '☐ ' : '');
@@ -106,7 +111,8 @@ export function parseHeading(raw: string) {
   let title = raw.replace(/\s+/g, ' ').trim();
   let minutes: number | undefined;
   let suffix = '';
-  const dur = title.match(/\(\s*(?:about|approx\.?|approximately|around|~|c\.)?\s*([\d.]+)\s*(?:[-–to]+\s*([\d.]+))?\s*(minutes?|mins?|m|seconds?|secs?|s)\b[^)]*\)/i);
+  // No real heading is this long, and a crafted one would take minutes.
+  const dur = title.length > 500 ? null : title.match(/\(\s*(?:about|approx\.?|approximately|around|~|c\.)?\s*([\d.]+)\s*(?:[-–to]+\s*([\d.]+))?\s*(minutes?|mins?|m|seconds?|secs?|s)\b[^)]*\)/i);
   if (dur && dur.index !== undefined) {
     const n = parseFloat(dur[2] ?? dur[1]);
     minutes = /^s/i.test(dur[3]) ? Math.round((n / 60) * 10) / 10 : n;
@@ -148,6 +154,10 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
 
   let listBucket: Bucket | null = null;
   let pendingSub: string | null = null;
+  const setSub = (text: string) => { // one still waiting has nothing under it, but keeps its words
+    if (pendingSub) b.points.push({ kind: 'p', html: `<strong>${esc(pendingSub)}</strong>` });
+    pendingSub = text;
+  };
   let tables = 0;
   const tablePages = new Set<number>();
   const defaultNarrative: Bucket = ctx.explicitSay ? 'points' : 'script';
@@ -158,8 +168,8 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
 
   for (const blk of rs.blocks) {
     if (blk.type === 'subheading' && ctx.asWritten) { put('script', { kind: 'cue', html: esc(blk.text) }); continue; }
-    if (blk.type === 'subheading') { pendingSub = blk.text; listBucket = null; continue; }
-    if (blk.type === 'table') { tables++; tablePages.add(blk.page); convertTable(blk, put, ctx.file === 'file'); listBucket = null; continue; }
+    if (blk.type === 'subheading') { setSub(blk.text); listBucket = null; continue; }
+    if (blk.type === 'table') { if (blk.rows.length || ctx.file === 'PDF') tables++; tablePages.add(blk.page); convertTable(blk, put, ctx.file === 'file'); listBucket = null; continue; }
 
     const text = runsText(blk.runs).trim();
     if (PLACEHOLDER_RE.test(text)) flag(`The ${ctx.file} marks something as unconfirmed: “${clip(text)}”`, 'warn', blk.page || undefined);
@@ -185,20 +195,21 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
     // paragraph
     listBucket = null;
     if (blk.runs.every(r => !r.text.trim() || r.bold) && text.split(/\s+/).length <= 8 && !/[.!?]$/.test(text)) {
-      pendingSub = text.replace(/:$/, ''); // short bold line = sub-heading
+      setSub(text.replace(/:$/, '')); // short bold line = sub-heading
       continue;
     }
     const lab = labelOf(blk.runs);
     if (lab) {
       const bk = bucketForLabel(lab.label);
       const restText = runsText(lab.rest).trim();
-      if (!restText) { listBucket = bk === 'say+points' ? 'points' : bk; pendingSub = lab.label; continue; }
+      if (!restText) { listBucket = bk === 'say+points' ? 'points' : bk; setSub(lab.label); continue; }
       if (bk === 'script') { put('script', { kind: 'p', html: runsHtml(unquote(lab.rest)) }); continue; }
       if (bk === 'say+points') {
         const q = splitQuote(lab.rest);
         if (q && runsText(q.lead).trim()) {
           put('points', { kind: 'li', html: `<strong>${esc(lab.label)}:</strong> ${runsHtml(trimRunsCopy(q.lead))}` });
           put('script', { kind: 'p', html: runsHtml(unquote(q.quote)) });
+          if (/[\p{L}\p{N}]/u.test(runsText(q.after))) put('points', { kind: 'li', html: runsHtml(trimRunsCopy(q.after)) });
         } else if (q) {
           // the whole label is a line to say, e.g. Guardrail to name: "…"
           put('script', { kind: 'p', html: `<strong>${esc(lab.label)}:</strong> ${runsHtml(unquote(lab.rest))}` });
@@ -268,54 +279,95 @@ function unquote(runs: Run[]): Run[] {
   return r.filter(x => x.text);
 }
 
-const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1).replace(/[\ud800-\udbff]$/, '') + '…' : s);
 
 // ------------------------------------------------------------------ tables
 
+/** The exact names that make a file a plan, so that "Description" or "Speaker" doesn't. */
+const SAY = /^(say|you say|say this|what to say|script|talk ?track|wording|narration)$/i;
+const PLAN_HEADING = /^(do|actions?|you do|questions?|q|problem|issue|symptom|if you see)$/i;
+const OTHER_PLAN_HEADING = /^(steps?|answers?|a|response|fix|solution|what to do|you should see|what you see|expected( result)?|result|how it works|why|explanation|details?|notes?)$/i;
+/** Often beside a "Say" column, but shown with their cells like any other heading. */
+const BESIDE_SAY = /^(slides?|visuals?|screen|on screen|time)$/i;
+const isPlanWord = (h: string) => SAY.test(h) || PLAN_HEADING.test(h);
+const isUsualHeading = (h: string) => isPlanWord(h) || OTHER_PLAN_HEADING.test(h);
+/** Whether these are the column headings of a "Do / Say" or "Question / Answer"
+ *  table. One such word isn't enough: "Script | Jane Smith" is a name and a value. */
+export const isPlanHeader = (cells: string[]) => cells.every(Boolean) && cells.some(isPlanWord) && cells.filter(c => isUsualHeading(c) || BESIDE_SAY.test(c)).length > 1;
+
+/** A longer heading is shown once, not with every row. */
+const MAX_REPEATED_HEADING = 60;
+
 type Role = 'action' | 'expect' | 'say' | 'explain' | 'question' | 'answer' | 'other';
 
-function roleOf(h: string, all: string[]): Role {
-  const t = h.toLowerCase().trim();
-  const hasQuestion = all.some(x => /question|if you see|problem|issue|symptom|^q$/i.test(x));
-  if (/question|if you see|problem|issue|symptom|^q$/.test(t)) return 'question';
-  if (hasQuestion && /answer|response|do this|fix|solution|what to do|^a$/.test(t)) return 'answer';
-  if (/^(do|action|actions|step|steps|what to do|click|instruction|task|you do)$/.test(t)) return 'action';
-  if (/should see|expect|result|outcome|what you see|you'?ll see|on screen/.test(t)) return 'expect';
-  if (/^say$|what to say|script|talk ?track|speak|wording|say this|narration|you say/.test(t)) return 'say';
-  if (/how it works|why|explanation|detail|notes?$|background|behind|context/.test(t)) return 'explain';
-  return 'other';
+function rolesOf(headers: string[]): Role[] {
+  const hasQuestion = headers.some(x => /question|if you see|problem|issue|symptom|^q$/i.test(x));
+  return headers.map(h => {
+    const t = h.toLowerCase().trim();
+    if (/question|if you see|problem|issue|symptom|^q$/.test(t)) return 'question';
+    if (hasQuestion && /answer|response|do this|fix|solution|what to do|^a$/.test(t)) return 'answer';
+    if (/^(do|action|actions|step|steps|what to do|click|instruction|task|you do)$/.test(t)) return 'action';
+    if (/should see|expect|result|outcome|what you see|you'?ll see|on screen/.test(t)) return 'expect';
+    // "Speaker notes" are words to say; "Speaker" is a person and "Description" isn't a script.
+    if (/^say$|what to say|script(?!ion)|talk ?track|speak(?!ers?$|ers? names?$)|wording|say this|narration|you say/.test(t)) return 'say';
+    if (/how it works|why|explanation|detail|notes?$|background|behind|context/.test(t)) return 'explain';
+    return 'other';
+  });
 }
 
 function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: Item) => void, withHeaders: boolean) {
-  const roles = t.headers.map(h => roleOf(h, t.headers));
-  const col = (r: Role) => roles.indexOf(r);
+  const headers = t.headers.map(h => h.trim()), roles = rolesOf(headers);
+  // In "Step | Action", Step is only the row's number.
+  const manyActions = roles.filter(r => r === 'action').length > 1;
+  const isNumber = roles.map((r, i) => r === 'action' && manyActions && /^steps?$/i.test(headers[i]));
+  const col = (r: Role) => roles.findIndex((x, i) => x === r && !isNumber[i]);
+  const [ACTION, EXPECT, SAYS, EXPLAIN, QUESTION] = (['action', 'expect', 'say', 'explain', 'question'] as const).map(col);
   const cell = (row: Run[][], i: number) => (i >= 0 && row[i] && runsText(row[i]).trim() ? row[i] : null);
-  const isSteps = col('action') >= 0 || col('say') >= 0;
-  const isQA = col('question') >= 0;
+  const isSteps = ACTION >= 0 || SAYS >= 0;
+  const isQA = !isSteps && QUESTION >= 0;
 
   // A table with only headings: they are its words.
-  if (withHeaders && !t.rows.length) put('points', { kind: 'li', html: t.headers.filter(Boolean).map(esc).join(' — ') });
+  if (withHeaders && !t.rows.length) { put('points', { kind: 'li', html: headers.filter(Boolean).map(esc).join(' — ') }); return; }
+
+  // A heading is shown with its cells. The usual ones of a plan aren't needed,
+  // and one that is long, or has no cells to go with, is shown once, first.
+  const withCells = headers.map((h, i) => {
+    if (!h || (withHeaders && h.length > MAX_REPEATED_HEADING)) return false;
+    if (isSteps) return ![ACTION, SAYS, EXPLAIN].includes(i);
+    return withHeaders && (!isQA || (i !== QUESTION && !isUsualHeading(h)));
+  });
+  if (withHeaders) {
+    const once = headers.filter((h, i) => h && !((isSteps || isQA) && isUsualHeading(h)) && !(withCells[i] && t.rows.some(r => cell(r, i))));
+    if (once.length) put('points', { kind: 'li', html: once.map(esc).join(' — ') });
+  }
+  const em = (i: number, c: Run[]) => (withCells[i] ? `<em>${esc(headers[i])}:</em> ` : '') + runsHtml(c);
+  const labelled = (i: number, html: string) => (withCells[i] ? `${esc(headers[i])}: ` : '') + html;
+  const extra = roles.flatMap((r, i) => (r === 'other' || r === 'question' || r === 'answer' || i !== col(r) ? [i] : []));
+
   for (const row of t.rows) {
     if (isSteps) {
-      const act = cell(row, col('action')), exp = cell(row, col('expect')), say = cell(row, col('say')), why = cell(row, col('explain'));
+      const act = cell(row, ACTION), exp = cell(row, EXPECT), say = cell(row, SAYS), why = cell(row, EXPLAIN);
       if (act) {
-        put('actions', { kind: 'li', html: runsHtml(act), extra: exp ? `<em>${esc(t.headers[col('expect')])}:</em> ${runsHtml(exp)}` : undefined });
+        put('actions', { kind: 'li', html: runsHtml(act), extra: exp ? em(EXPECT, exp) : undefined });
         put('script', { kind: 'cue', html: esc(runsText(act).trim()) });
-      } else if (exp) put('reminders', { kind: 'li', html: `<em>${esc(t.headers[col('expect')])}:</em> ${runsHtml(exp)}` });
+      } else if (exp) put('reminders', { kind: 'li', html: em(EXPECT, exp) });
       if (say) put('script', { kind: 'p', html: runsHtml(unquote(say)) });
       if (why) put('points', { kind: 'li', html: runsHtml(why) });
-      // any unrecognised columns are kept as points so nothing is lost
-      roles.forEach((r, i) => { if (r === 'other' || r === 'question' || r === 'answer') { const c = cell(row, i); if (c) put('points', { kind: 'li', html: `<em>${esc(t.headers[i])}:</em> ${runsHtml(c)}` }); } });
+      // any other columns are kept as points so nothing is lost
+      for (const i of extra) {
+        const c = cell(row, i);
+        if (c && !(isNumber[i] && /^\d*[.)]?$/.test(runsText(c).trim()))) put('points', { kind: 'li', html: em(i, c) });
+      }
     } else if (isQA) {
-      const q = cell(row, col('question'));
-      const rest = row.map((c, i) => (i !== col('question') && runsText(c).trim() ? runsHtml(c) : '')).filter(Boolean).join(' — ');
+      const q = cell(row, QUESTION);
+      const rest = row.map((c, i) => (i !== QUESTION && runsText(c).trim() ? labelled(i, runsHtml(c)) : '')).filter(Boolean).join(' — ');
       if (q) put('points', { kind: 'li', html: `<strong>${runsHtml(q)}</strong>`, extra: rest || undefined });
       else if (rest) put('points', { kind: 'li', html: rest });
     } else {
-      const cells = row.map((c, i) => (runsText(c).trim() ? (withHeaders && i && t.headers[i] ? `${esc(t.headers[i])}: ` : '') + runsHtml(c) : '')).filter(Boolean);
-      if (!cells.length) continue;
-      const head = cells[0].startsWith('<strong>') ? cells[0] : `<strong>${cells[0]}</strong>`;
-      put('points', { kind: 'li', html: `${head}${cells.length > 1 ? ' — ' + cells.slice(1).join(' — ') : ''}` });
+      const strong = (html: string) => (html.startsWith('<strong>') ? html : `<strong>${html}</strong>`);
+      const filled = row.flatMap((c, i) => (runsText(c).trim() ? [i] : []));
+      if (!filled.length) continue;
+      put('points', { kind: 'li', html: filled.map((i, n) => labelled(i, n ? runsHtml(row[i]) : strong(runsHtml(row[i])))).join(' — ') });
     }
   }
 }
@@ -325,9 +377,9 @@ function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: 
 export function buildDemo(st: Structured, opts: { kind?: SourceKind; fileName: string; sizeBytes: number; pageCount: number; ocrUsed: boolean; images: Map<number, number>; unreadablePages?: number[] }): Demo {
   const kind = opts.kind ?? 'pdf';
   // A speech may well say "**Say it with me:** …", so outside a PDF only the exact label counts.
-  const isSay = (label: string) => (kind === 'pdf' ? bucketForLabel(label) === 'script' : /^(say|you say|what to say|script|talk ?track|wording)$/i.test(label));
+  const isSay = (label: string) => (kind === 'pdf' ? bucketForLabel(label) === 'script' : SAY.test(label.trim()));
   const explicitSay = st.sections.some(s => s.blocks.some(b =>
-    (b.type === 'table' && b.headers.some(h => roleOf(h, b.headers) === 'say')) ||
+    (b.type === 'table' && (kind === 'pdf' ? rolesOf(b.headers).includes('say') : b.rows.length > 0 && b.headers.some(h => SAY.test(h.trim())))) ||
     ((b.type === 'para' || b.type === 'bullet') && (() => { const l = labelOf(b.runs); return !!l && isSay(l.label); })())));
   const ctx: Ctx = { explicitSay, file: kind === 'pdf' ? 'PDF' : 'file', asWritten: kind !== 'pdf' && !explicitSay };
   const flaggedPages = new Set<number>();
@@ -337,15 +389,16 @@ export function buildDemo(st: Structured, opts: { kind?: SourceKind; fileName: s
   if (opts.ocrUsed) notes.push({ id: uid(), level: 'warn', message: 'Some or all text was read with OCR (the PDF is scanned). Check names, numbers and product terms carefully. OCR cannot detect bold text or tables reliably.' });
   if (opts.unreadablePages?.length) notes.push({ id: uid(), level: 'warn', message: `No readable text on page ${opts.unreadablePages.join(', ')}. The page may be scanned and OCR could not read it. Check the PDF and add the content yourself.` });
   if (st.method === 'pages') notes.push({ id: uid(), level: 'warn', message: 'No clear section headings were found, so one section was created per page. Rename, merge or split them as needed.' });
-  if (st.settingsLeftOut) notes.push({ id: uid(), level: 'info', message: 'The settings lines at the top of the file were left out. If they were part of your talk, add them to the script.' });
-  if (st.method === 'dividers') notes.push({ id: uid(), level: 'warn', message: `No headings were found, so a new section starts at each ${kind === 'text' ? 'larger gap or ' : ''}divider line. Rename, merge or split them as needed.` });
+  for (const message of st.notes ?? []) notes.push({ id: uid(), level: 'info', message });
+  if (st.method === 'dividers') notes.push({ id: uid(), level: 'warn', message: `No headings were found, so a new section starts at each ${{ pdf: 'page', word: 'page break or larger gap', text: 'larger gap or divider line', markdown: 'divider line' }[kind]}. Rename, merge or split them as needed.` });
   if (st.method === 'single') notes.push({ id: uid(), level: 'warn', message: 'No section headings were found, so everything is in one section. Use Split to divide it.' });
   if (!sections.some(s => s.kind !== 'reference')) sections.forEach(s => { s.kind = 'main'; });
 
   const generic = /^(demo(nstration)? plan|plan|presentation|agenda|script|notes|untitled|document)$/i;
+  if (kind !== 'pdf' && st.title && generic.test(st.title.trim()) && !st.sections.some(s => s.title === st.title)) notes.push({ id: uid(), level: 'info', message: `The title “${st.title.trim()}” was left out because it could be any script. The file name is used instead.` });
   let name = st.title && !generic.test(st.title.trim()) ? st.title : undefined;
   if (!name && st.subtitle) name = st.subtitle.split(/[:–—|]/)[0].trim();
-  if (!name) name = opts.fileName.replace(/\.(pdf|txt|md|markdown)$/i, '').replace(/[-_]+/g, ' ').trim();
+  if (!name) name = opts.fileName.replace(/\.(pdf|docx|txt|md|markdown)$/i, '').replace(/[-_]+/g, ' ').trim();
 
   const now = new Date().toISOString();
   return {

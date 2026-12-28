@@ -27,8 +27,8 @@ export interface Structured {
   /** How sections were found. 'pages' is the fallback for a PDF, 'dividers' for a text file. */
   method: 'headings' | 'pages' | 'dividers' | 'single';
   bodySize: number;
-  /** the settings some editors keep at the top of a Markdown file were not imported */
-  settingsLeftOut?: boolean;
+  /** what to tell the user about the file, such as something that was left out */
+  notes?: string[];
 }
 
 const BULLET_RE = /^\s*([•●○◦▪▫■□◆◇➢➤►▶‣⁃∙·\u007f•‣⁃▪●–—-]|\(cid:\d+\))\s+/;

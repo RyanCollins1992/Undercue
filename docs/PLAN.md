@@ -290,6 +290,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `docs/DEPENDENCIES.md`.
 - **Tests:** heading levels, lists, a zip bomb rejected, an external-relationship image ignored, a non-docx zip rejected, output sanitised.
 - **Manual check:** import a real Word demo plan.
+- **Result:** built with `fflate` 0.8.4 and Undercue's own reader. Short bold lines also work as headings, because many people don't use Word's heading styles. Tested with documents made by `python-docx` and by hand, and in the real app; a document saved by Word itself is still to be checked.
 
 ### Stage 13 — PowerPoint (.pptx) import with speaker notes (M) · `feat/import-pptx-notes`
 - **Goal:** one section per slide, in slide order. Speaker notes → speaking script. Slide text → key points. Hidden slides flagged.

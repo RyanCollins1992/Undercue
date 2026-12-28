@@ -6,7 +6,7 @@ It has no account, no subscription and no internet connection. Your scripts stay
 
 ## What it does
 
-- **Bring your own script.** Start from a blank script, or import a PDF, text or Markdown file (scanned PDFs are read with offline text recognition). Undercue splits it into sections and keeps everything in a local library.
+- **Bring your own script.** Start from a blank script, or import a PDF, Word, text or Markdown file (scanned PDFs are read with offline text recognition). Undercue splits it into sections and keeps everything in a local library.
 - **Sections that help when you're live.** Each section can hold the words to say, on-screen steps, key points, reminders and a transition. Fill in only what you need.
 - **A window that stays out of the way.** Compact and expanded layouts; Focus, Presenter and Full Notes views; progress, a timer, auto-scroll and your own hotkeys.
 - **Meeting Mode.** A compact prompter under your webcam for Teams, Zoom, Google Meet or Webex. It can ask Windows to keep the window out of screen sharing, has a panic hotkey that hides it instantly even while the meeting app has focus, and remembers where you put it. See [docs/MEETING_MODE.md](docs/MEETING_MODE.md).
@@ -41,7 +41,8 @@ There is no signed release yet. For now you can build the installer yourself, ei
 ```
 PDF ──► pdf.js (bundled) ──► lines with font size / bold / position
           │  no text layer? ──► Tesseract OCR (bundled, offline)
-          │  (text and Markdown files ──► markdown.ts, which finds the same things)
+          │  (Word documents ──► docx.ts, text and Markdown files ──► markdown.ts:
+          │   they find the same things)
           ▼
    structure.ts  ── title, section headings, paragraphs, lists, tables
           ▼
@@ -63,6 +64,7 @@ Importing is rule-based. There is no language model involved, so Undercue doesn'
 ```
 src/                 React + TypeScript UI
   lib/pdf/           PDF extraction, structure detection, script generation (pure, unit-tested)
+  lib/office/        Word documents: the same structure as a PDF (pure, unit-tested)
   lib/text/          text and Markdown files: the same structure as a PDF (pure, unit-tested)
   lib/ai/            AI assistant: prompt, validator, fact check, injection guard (pure, unit-tested)
   lib/voice/         voice following: script alignment (pure, unit-tested) and offline speech engine

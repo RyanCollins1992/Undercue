@@ -3,10 +3,9 @@
 // file become a script in the same way. No AI, no network.
 
 import type { Run } from '../pdf/layout';
-import type { Block, RawSection, Structured } from '../pdf/structure';
+import type { Block, Structured } from '../pdf/structure';
 import { inlineRuns, linkName } from './inline';
-
-type Part = { heading: string; level: number } | { divider: true } | { block: Block } | { image: true };
+import { sectionsFrom, type Part } from './sections';
 
 const HEADING = /^ {0,3}(#{1,6})(?=[ \t]|$)/;
 const DIVIDER = /^ {0,3}([-*_=])(?:[ \t]*\1){2,}[ \t]*$/;
@@ -243,45 +242,8 @@ function readParts(text: string, markdown: boolean): { parts: Part[]; settingsLe
 
 export function parseText(text: string, kind: 'text' | 'markdown'): Structured {
   const { parts, settingsLeftOut } = readParts(text, kind === 'markdown');
-  const levels = parts.flatMap(p => ('heading' in p ? [p.level] : []));
-  const sections: RawSection[] = [];
-  let imagesBefore = 0; // a picture above the first section, such as a logo
-  const start = (title: string, preamble = false) => {
-    const s: RawSection = { title, page: 0, blocks: [], pages: [], preamble, images: imagesBefore };
-    imagesBefore = 0;
-    sections.push(s);
-    return s;
+  return {
+    ...sectionsFrom(parts),
+    notes: settingsLeftOut ? ['The settings lines at the top of the file were left out. If they were part of your talk, add them to the script.'] : [],
   };
-  const add = (s: RawSection, p: Part) => {
-    if ('block' in p) s.blocks.push(p.block);
-    else if ('image' in p) s.images = (s.images ?? 0) + 1;
-  };
-
-  if (!levels.length) {
-    let next = true, dividers = false;
-    for (const p of parts) {
-      if ('divider' in p) { next = true; continue; }
-      if (next) { dividers ||= sections.length > 0; start(`Section ${sections.length + 1}`); next = false; }
-      add(sections[sections.length - 1], p);
-    }
-    return { sections: sections.filter(s => s.blocks.length || s.images), method: dividers ? 'dividers' : 'single', bodySize: 0, settingsLeftOut };
-  }
-
-  // One heading above all the others is the title; the next level down makes
-  // the sections, and anything deeper is a smaller heading inside one.
-  const highest = (list: number[]) => list.reduce((a, b) => Math.min(a, b));
-  const top = highest(levels);
-  const titled = levels[0] === top && levels.filter(l => l === top).length === 1;
-  const lower = levels.filter(l => l > top);
-  const sectionLevel = titled && lower.length ? highest(lower) : top;
-  let title: string | undefined, current: RawSection | null = null, inSection = false;
-  for (const p of parts) {
-    if ('heading' in p) {
-      if (titled && p.level === top) { title = p.heading; if (lower.length) continue; }
-      if (p.level <= sectionLevel || !inSection) { current = start(p.heading); inSection = true; }
-      else current!.blocks.push({ type: 'subheading', text: p.heading, page: 0 });
-    } else if ('image' in p && !current) imagesBefore++;
-    else if (!('divider' in p)) add(current ??= start('Overview', true), p);
-  }
-  return { title, sections, method: 'headings', bodySize: 0, settingsLeftOut };
 }

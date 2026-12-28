@@ -78,7 +78,7 @@ describe('a Markdown talk', () => {
     expect(costs.flags.map(f => f.message).join()).not.toMatch(/an image/);
   });
   it('turns a table into notes and asks for a check, without mentioning PDF pages', () => {
-    expect(plain(costs.points).split('\n')).toEqual(['Hive — Price: £150', 'Suit | gloves — Price: £60']);
+    expect(plain(costs.points).split('\n')).toEqual(['Item: Hive — Price: £150', 'Item: Suit | gloves — Price: £60']);
     expect(flags(d)).toMatch(/Converted 1 table into notes/);
     expect(flags(d)).toMatch(/unconfirmed/);
     expect(flags(d)).not.toMatch(/PDF|page/i);
@@ -159,7 +159,9 @@ describe('Markdown details', () => {
   });
   it('tables keep the words of their headings and of rows with gaps', () => {
     const points = (s: string) => plain(md(s).sections[0].points).split('\n');
-    expect(points('| Feature | Free | Pro |\n|---|---|---|\n| Storage | 5 GB | 50 GB |')).toEqual(['Storage — Free: 5 GB — Pro: 50 GB']);
+    expect(points('| Feature | Free | Pro |\n|---|---|---|\n| Storage | 5 GB | 50 GB |')).toEqual(['Feature: Storage — Free: 5 GB — Pro: 50 GB']);
+    const [s] = md('Open your hearts.\n\n| Item | Description |\n|---|---|\n| Hive | A box |').sections;
+    expect([s.script, s.actions]).toEqual(['<p>Open your hearts.</p>', '']);
     expect(points('| Lights | Sound |\n|---|---|')).toEqual(['Lights — Sound']);
     expect(points('| Question | Answer |\n|---|---|\n| Why? | Because |\n| | Also this |')).toEqual(['Why?', 'Because', 'Also this']);
   });
@@ -214,7 +216,7 @@ describe('telling files apart', () => {
   });
   it('refuses anything else, saying what does work', () => {
     expect(() => sourceKind('x.pdf', bytes('hi'))).toThrow(/does not look like a PDF/);
-    expect(() => sourceKind('x.docx', bytes('PK'))).toThrow(/PDF, text \(\.txt\) or Markdown \(\.md\)/);
+    expect(() => sourceKind('x.pptx', bytes('PK'))).toThrow(/PDF, Word \(\.docx\), text \(\.txt\) or Markdown \(\.md\)/);
   });
   it('a script saved before this existed counts as coming from a PDF', () => {
     const d = md('x');
@@ -242,4 +244,51 @@ describe('reading text', () => {
     expect(() => decodeText(new Uint8Array([0x4d, 0x5a, 0, 0, 1]))).toThrow(/not a text file/);
     expect(() => decodeText(new Uint8Array(2 * 1024 * 1024 + 1).fill(97))).toThrow(/2 MB/);
   });
+});
+
+it('a label may have its colon outside the bold: "**Say**: …"', () => {
+  const [s] = md('**Say**: "Hi all."\n\nClick **Go**.').sections;
+  expect([s.script, plain(s.actions)]).toEqual(['<p>Hi all.</p>', 'Click Go.']);
+});
+
+it('small headings one after another are all kept in a plan', () => {
+  const [s] = md('# Plan\n\n## Part\n\n### Alpha\n\n#### Beta\n\nSay: "hello"').sections;
+  expect(plain(s.script + s.points)).toMatch(/Beta[\s\S]*hello[\s\S]*Alpha/);
+});
+
+describe('plan tables', () => {
+  const table = (...rows: string[][]) => [rows[0], rows[0].map(() => '---'), ...rows.slice(1)].map(r => `| ${r.join(' | ')} |`).join('\n');
+  it('"Speaker notes" and "Speaking points" are words to say, "Speaker" and "Description" are not', () => {
+    const says = (heading: string) => plain(md(table(['Do', heading], ['Click go', 'Hello everyone'])).sections[0].script).includes('Hello everyone');
+    expect(['Speaker notes', 'Speaking points', 'Talk tracks', 'Speaker', 'Description'].map(says)).toEqual([true, true, true, false, false]);
+  });
+  it('one long heading does not stop it being a plan, and is shown once', () => {
+    const long = 'What the audience should be seeing on the big screen at this very moment';
+    const [s] = md(table(['Do', 'Say', long], ['Click go', 'Hi all', 'A map'], ['Click stop', 'Bye', 'Nothing'])).sections;
+    expect(plain(s.script).split('\n')).toEqual(['Click go', 'Hi all', 'Click stop', 'Bye']);
+    expect([plain(s.actions).split('\n'), plain(s.points).split('\n')]).toEqual([['Click go', 'Click stop'], [long, 'A map', 'Nothing']]);
+    expect(all(s).split(long)).toHaveLength(2);
+  });
+  it('a very wide one does not hang', () => {
+    const n = 200, start = performance.now();
+    md(table([...Array(n).fill('Step'), ...Array(n).fill('Do'), 'Say'], ...Array(100).fill(Array(2 * n + 1).fill('a'))));
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
+it('only mentions a title that is really missing', () => {
+  expect(flags(md('# Script\n\nHello.'))).not.toMatch(/left out/);
+  expect(flags(md('# Script\n\n## One\n\nHello.'))).toMatch(/title “Script” was left out/);
+});
+
+it('many unclosed quotation marks do not hang', () => {
+  const start = performance.now();
+  md(`**Say:** "Hi."\n\n**Key message:** ${'“'.repeat(100_000)}`);
+  expect(performance.now() - start).toBeLessThan(1500);
+});
+
+it('words after a quotation are kept in a plan', () => {
+  const [s] = md('**Say:** "Hi."\n\n**Key message:** Open with “this is a long enough quotation here” and then smile at Anna.').sections;
+  expect(plain(s.script)).toContain('this is a long enough quotation here');
+  expect(plain(s.points)).toMatch(/Open with[\s\S]*and then smile at Anna\./);
 });

@@ -12,11 +12,11 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
       <section className="hero">
         <div>
           <h1>Your scripts</h1>
-          <p className="muted">Start a blank script or import a PDF, text or Markdown file, check the wording, then present from a floating teleprompter.</p>
+          <p className="muted">Start a blank script or import a PDF, Word, text or Markdown file, check the wording, then present from a floating teleprompter.</p>
         </div>
         <div className="hero-actions">
           <button className="btn ghost" {...hint('New blank', 'Starts an empty script for you to write.')} onClick={actions.createBlank}><Icon name="plus" />New blank</button>
-          <button className="btn primary" {...hint('Import file', 'Makes a script from a PDF, text or Markdown file on this computer.')} onClick={importClick}><Icon name="upload" />Import file</button>
+          <button className="btn primary" {...hint('Import file', 'Makes a script from a PDF, Word, text or Markdown file on this computer.')} onClick={importClick}><Icon name="upload" />Import file</button>
         </div>
       </section>
 
@@ -31,7 +31,7 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
         <button className="empty-drop" onClick={importClick}>
           <Icon name="upload" size={26} />
           <strong>Import your first script</strong>
-          <span>Click to choose a PDF, text or Markdown file, or drag one into this window</span>
+          <span>Click to choose a PDF, Word, text or Markdown file, or drag one into this window</span>
         </button>
       ) : (
         <div className="demo-grid">

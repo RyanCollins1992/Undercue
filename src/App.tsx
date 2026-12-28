@@ -101,6 +101,10 @@ function Shell() {
     setProgress({ message: `Opening ${fileName}`, fraction: 0 });
     try {
       const kind = sourceKind(fileName, bytes);
+      if (kind === 'word') {
+        const { importDocx } = await import('./lib/office/docx');
+        return importDocx(bytes, fileName);
+      }
       if (kind !== 'pdf') {
         const { importText } = await import('./lib/text/import');
         return importText(bytes, fileName, kind);
@@ -199,7 +203,7 @@ function Shell() {
     const f = [...e.dataTransfer.files].find(x => canImport(x.name));
     if (f && route.name === 'home') actions.importFile(f);
     else if (f) dlg.toast('Go back to the library to import a new file, or use Replace file here.', 'error');
-    else if (e.dataTransfer.files.length) dlg.toast('Undercue can import PDF, text (.txt) and Markdown (.md) files.', 'error');
+    else if (e.dataTransfer.files.length) dlg.toast('Undercue can import PDF, Word (.docx), text (.txt) and Markdown (.md) files.', 'error');
   };
 
   return (
@@ -243,7 +247,7 @@ function Shell() {
       </main>
 
       {dragging && route.name === 'home' && (
-        <div className="drop-overlay"><div><Icon name="upload" size={28} /><p>Drop your PDF, text or Markdown file to import it</p></div></div>
+        <div className="drop-overlay"><div><Icon name="upload" size={28} /><p>Drop your PDF, Word, text or Markdown file to import it</p></div></div>
       )}
       {progress && <ProgressOverlay {...progress} />}
       {settings && <SettingsModal prefs={prefs} onChange={setPrefs} onClose={() => setSettings(false)} />}
