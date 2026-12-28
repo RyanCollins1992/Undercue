@@ -6,22 +6,22 @@ import { Icon } from '../components/Icon';
 import { hint, iconHint } from '../lib/hints';
 
 export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions }) {
-  const importClick = async () => { const f = await actions.pickPdf(); if (f) await actions.importFile(f); };
+  const importClick = async () => { const f = await actions.pickFile(); if (f) await actions.importFile(f); };
   return (
     <div className="home">
       <section className="hero">
         <div>
           <h1>Your scripts</h1>
-          <p className="muted">Start a blank script or import a PDF, check the wording, then present from a floating teleprompter.</p>
+          <p className="muted">Start a blank script or import a PDF, text or Markdown file, check the wording, then present from a floating teleprompter.</p>
         </div>
         <div className="hero-actions">
           <button className="btn ghost" {...hint('New blank', 'Starts an empty script for you to write.')} onClick={actions.createBlank}><Icon name="plus" />New blank</button>
-          <button className="btn primary" {...hint('Import PDF', 'Makes a script from a PDF on this computer.')} onClick={importClick}><Icon name="upload" />Import PDF</button>
+          <button className="btn primary" {...hint('Import file', 'Makes a script from a PDF, text or Markdown file on this computer.')} onClick={importClick}><Icon name="upload" />Import file</button>
         </div>
       </section>
 
       <ol className="steps" aria-label="How Undercue works">
-        {[['upload', 'Add a script', 'Start blank, or drop a PDF anywhere in this window'], ['file', 'Choose a script', 'Everything is saved on this computer'],
+        {[['upload', 'Add a script', 'Start blank, or drop a file anywhere in this window'], ['file', 'Choose a script', 'Everything is saved on this computer'],
           ['edit', 'Review the script', 'Edit wording, reorder and split sections'], ['video', 'Start presenting', 'Use Meeting mode on a video call, or the teleprompter anywhere else']].map(([icon, t, d], i) => (
           <li key={t}><span className="step-num">{i + 1}</span><Icon name={icon as 'file'} /><div><strong>{t}</strong><span>{d}</span></div></li>
         ))}
@@ -31,7 +31,7 @@ export function Home({ demos, actions }: { demos: Demo[]; actions: AppActions })
         <button className="empty-drop" onClick={importClick}>
           <Icon name="upload" size={26} />
           <strong>Import your first script</strong>
-          <span>Click to choose a PDF, or drag one into this window</span>
+          <span>Click to choose a PDF, text or Markdown file, or drag one into this window</span>
         </button>
       ) : (
         <div className="demo-grid">
@@ -59,7 +59,7 @@ function DemoCard({ d, actions }: { d: Demo; actions: AppActions }) {
         <div className="demo-card-icon"><Icon name="file" size={18} /></div>
         <h3 title={d.name}>{d.name}</h3>
         <p className="muted small">
-          {run} section{run === 1 ? '' : 's'}{ref_ ? ` · ${ref_} reference` : ''}{d.source ? ` · ${d.source.fileName}` : ' · no PDF'}
+          {run} section{run === 1 ? '' : 's'}{ref_ ? ` · ${ref_} reference` : ''}{d.source ? ` · ${d.source.fileName}` : ' · written here'}
         </p>
         <p className="muted small">Edited {relTime(d.updatedAt)}{flags ? <span className="pill warn">{flags} to review</span> : null}</p>
       </button>

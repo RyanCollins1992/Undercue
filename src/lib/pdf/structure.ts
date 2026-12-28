@@ -5,7 +5,7 @@ import { allBold, Frag, joinFrags, Line, lineText, PageLayout, Run, runsText, tr
 
 export type Block =
   | { type: 'para'; runs: Run[]; page: number }
-  | { type: 'bullet'; runs: Run[]; page: number; checkbox?: boolean }
+  | { type: 'bullet'; runs: Run[]; page: number; checkbox?: boolean; checked?: boolean }
   | { type: 'subheading'; text: string; page: number }
   | { type: 'table'; headers: string[]; rows: Run[][][]; page: number };
 
@@ -16,15 +16,19 @@ export interface RawSection {
   pages: number[];
   /** true when this section is the text before the first heading */
   preamble?: boolean;
+  /** images left out of a text file (PDF images are counted by page) */
+  images?: number;
 }
 
 export interface Structured {
   title?: string;
   subtitle?: string;
   sections: RawSection[];
-  /** How sections were found: 'headings' or 'pages' (fallback). */
-  method: 'headings' | 'pages' | 'single';
+  /** How sections were found. 'pages' is the fallback for a PDF, 'dividers' for a text file. */
+  method: 'headings' | 'pages' | 'dividers' | 'single';
   bodySize: number;
+  /** the settings some editors keep at the top of a Markdown file were not imported */
+  settingsLeftOut?: boolean;
 }
 
 const BULLET_RE = /^\s*([•●○◦▪▫■□◆◇➢➤►▶‣⁃∙·\u007f•‣⁃▪●–—-]|\(cid:\d+\))\s+/;

@@ -277,6 +277,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
   - `docs/USER_GUIDE.md`.
 - **Tests:** fixtures `tests/fixtures/*.md|txt`. Headings → sections; "Say:" lines; no HTML passes through; repeat imports are identical.
 - **Manual check:** import a Markdown script and present it.
+- **Result:** done, with these differences. A plain text file starts a new section at a gap of two or more empty lines, or a divider line, not at every empty line, which would have made each paragraph a section. The prose stays in the speaking script in its own order unless the file has "Say:" lines; the PDF rules would have moved sentences such as "I will never forget…" to the reminders. The Windows end-to-end tests import a Markdown file and present it.
 
 ### Stage 12 — Word (.docx) import (M) · `feat/import-docx`
 - **Goal:** Word headings become sections; body text, lists and bold carry over; images and links are ignored with a review flag.

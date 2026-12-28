@@ -25,7 +25,7 @@ Prerequisites (one-off):
 
 ```powershell
 npm ci                      # installs the exact versions in package-lock.json
-npm test                    # unit tests (PDF conversion, validation)
+npm test                    # unit tests (importing files, validation)
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 npx tauri build             # → src-tauri\target\release\bundle\nsis\*.exe and \msi\*.msi
 ```
@@ -64,7 +64,7 @@ Builds are not bit-for-bit reproducible across machines (compiler paths and time
 
 1. **Settings → Apps → Installed apps → Undercue → Uninstall** (or *Add or remove programs*).
 2. The uninstaller offers to delete application data. To remove it manually, delete:
-   - `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` (your demonstrations, stored PDFs, preferences, and WebView2 cache)
+   - `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\` (your demonstrations, stored original files, preferences, and WebView2 cache)
    - `%LOCALAPPDATA%\Undercue\` (the program, if anything is left)
 
 Nothing else is written to the system: no registry entries beyond the standard uninstall entry, no services and no start-up items.

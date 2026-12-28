@@ -119,6 +119,24 @@ describe('library and settings', () => {
     await until('the edit to be saved', () => JSON.stringify(made()).includes('Typed by the test.'));
   });
 
+  it('imports a Markdown file, keeps the original, and presents it', async () => {
+    const talk = fixture('talk.md');
+    await app.main.click('Library');
+    await until('the library', () => app.main.run(() => !!document.querySelector('.home')));
+    const before = fs.readdirSync(path.join(DATA, 'demos'));
+    await app.main.chooseFile('input[type=file]', talk);
+    const id = await until('the new script', () => fs.readdirSync(path.join(DATA, 'demos')).find(d => !before.includes(d)));
+    const folder = path.join(DATA, 'demos', id);
+    await until('the script to be saved', () => fs.existsSync(path.join(folder, 'demo.json')));
+    assert.ok(fs.readFileSync(path.join(folder, 'source.md')).equals(fs.readFileSync(talk)));
+    const made = JSON.parse(fs.readFileSync(path.join(folder, 'demo.json'), 'utf8'));
+    assert.equal(made.name, 'Keeping Bees at Home');
+    await until('the editor', () => app.main.run(() => !!document.querySelector('.editor')));
+    await app.main.click('Teleprompter');
+    await until('the talk in the teleprompter', async () => /I have kept bees for ten years/.test(await prompter.text()));
+    assert.match(await prompter.text(), /<script>alert\(1\)<\/script>/);
+  });
+
   it('ran without errors on either page', () => assert.deepEqual([...app.main.errors, ...prompter.errors], []));
 });
 

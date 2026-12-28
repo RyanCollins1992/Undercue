@@ -1,11 +1,11 @@
-// Converts structured PDF content into presenter sections.
+// Converts the structure found in a PDF, text or Markdown file into presenter sections.
 //
 // This is rule-based and deterministic. It reorganises the author's own words
 // into Script / Actions / Key points / Reminders / Transition. It never adds
 // product facts or claims: the only words it introduces are structural labels
 // (e.g. "You should see:"). Anything it can't place confidently is flagged.
 
-import type { Demo, ReviewFlag, Section, SectionKind } from '../../model';
+import type { Demo, ReviewFlag, Section, SectionKind, SourceKind } from '../../model';
 import { SCHEMA_VERSION, uid } from '../../model';
 import type { Run } from './layout';
 import { runsText } from './layout';
@@ -97,6 +97,7 @@ function splitQuote(runs: Run[]): { lead: Run[]; quote: Run[] } | null {
   return { lead: slice(0, start), quote: slice(start, end) };
 }
 
+const box = (b: { checkbox?: boolean; checked?: boolean }) => (b.checked ? '☑ ' : b.checkbox ? '☐ ' : '');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------------------------------------------------------------- headings
@@ -127,7 +128,14 @@ export function kindForTitle(title: string): SectionKind {
 
 // --------------------------------------------------------------- sections
 
-interface Ctx { explicitSay: boolean }
+interface Ctx {
+  explicitSay: boolean;
+  /** what review notes call the file */
+  file: 'PDF' | 'file';
+  /** A text file without "Say:" lines is the speech itself: its words and lists
+   *  stay in the script, in order, instead of being sorted into actions and notes. */
+  asWritten: boolean;
+}
 
 function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, flaggedPages: Set<number>): Section {
   const h = rs.preamble ? { title: rs.title, minutes: undefined, suffix: '', optional: false } : parseHeading(rs.title);
@@ -149,13 +157,18 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
   };
 
   for (const blk of rs.blocks) {
+    if (blk.type === 'subheading' && ctx.asWritten) { put('script', { kind: 'cue', html: esc(blk.text) }); continue; }
     if (blk.type === 'subheading') { pendingSub = blk.text; listBucket = null; continue; }
-    if (blk.type === 'table') { tables++; tablePages.add(blk.page); convertTable(blk, put); listBucket = null; continue; }
+    if (blk.type === 'table') { tables++; tablePages.add(blk.page); convertTable(blk, put, ctx.file === 'file'); listBucket = null; continue; }
 
     const text = runsText(blk.runs).trim();
-    if (PLACEHOLDER_RE.test(text)) flag(`The PDF marks something as unconfirmed: “${clip(text)}”`, 'warn', blk.page);
+    if (PLACEHOLDER_RE.test(text)) flag(`The ${ctx.file} marks something as unconfirmed: “${clip(text)}”`, 'warn', blk.page || undefined);
+    if (ctx.asWritten) {
+      put('script', { kind: blk.type === 'bullet' ? 'li' : 'p', html: (blk.type === 'bullet' ? box(blk) : '') + runsHtml(blk.runs) });
+      continue;
+    }
     const fig = text.match(FIGURE_RE);
-    if (fig) put('reminders', { kind: 'li', html: `Refer to ${esc(fig[0])} in the source PDF (page ${blk.page})` });
+    if (fig) put('reminders', { kind: 'li', html: `Refer to ${esc(fig[0])} in the source ${ctx.file}${blk.page ? ` (page ${blk.page})` : ''}` });
 
     if (blk.type === 'bullet') {
       const lab = labelOf(blk.runs);
@@ -165,7 +178,7 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
         continue;
       }
       const bucket = listBucket ?? (blk.checkbox || ACTION_VERBS.test(text) ? 'actions' : REMINDER_RE.test(text) ? 'reminders' : 'points');
-      put(bucket, { kind: 'li', html: (blk.checkbox ? '☐ ' : '') + runsHtml(blk.runs) });
+      put(bucket, { kind: 'li', html: box(blk) + runsHtml(blk.runs) });
       continue;
     }
 
@@ -207,7 +220,8 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
 
   const kind = rs.preamble ? (ctx.explicitSay ? 'reference' : 'intro') : kindForTitle(h.title);
 
-  if (tables) flag(`Converted ${tables} table${tables > 1 ? 's' : ''} on page ${[...tablePages].join(', ')} into notes. Check the rows lined up correctly.`, 'info');
+  if (tables) flag(`Converted ${tables} table${tables > 1 ? 's' : ''}${rs.pages.length ? ` on page ${[...tablePages].join(', ')}` : ''} into notes. Check the rows lined up correctly.`, 'info');
+  if (rs.images) flag(`${rs.images === 1 ? 'An image was' : `${rs.images} images were`} left out of this section. Check whether you need to refer to ${rs.images === 1 ? 'it' : 'them'}.`, 'info');
   for (const p of rs.pages) {
     const n = images.get(p) ?? 0;
     if (n && flaggedPages.has(p)) continue;
@@ -216,7 +230,7 @@ function convertSection(rs: RawSection, ctx: Ctx, images: Map<number, number>, f
   }
   const words = Object.values(b).flat().map(i => i.html.replace(/<[^>]+>/g, ' ')).join(' ').split(/\s+/).filter(Boolean).length;
   if (kind !== 'reference') {
-    if (words < 12) flag('Very little content was found for this section. Check the PDF or add your own notes.');
+    if (words < (ctx.asWritten ? 1 : 12)) flag(`Very little content was found for this section. Check the ${ctx.file} or add your own notes.`);
     else if (!b.script.length) flag('No wording to say was found for this section. Your talking points are shown instead. You may want to write the script yourself.', 'info');
   }
 
@@ -272,13 +286,15 @@ function roleOf(h: string, all: string[]): Role {
   return 'other';
 }
 
-function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: Item) => void) {
+function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: Item) => void, withHeaders: boolean) {
   const roles = t.headers.map(h => roleOf(h, t.headers));
   const col = (r: Role) => roles.indexOf(r);
   const cell = (row: Run[][], i: number) => (i >= 0 && row[i] && runsText(row[i]).trim() ? row[i] : null);
   const isSteps = col('action') >= 0 || col('say') >= 0;
   const isQA = col('question') >= 0;
 
+  // A table with only headings: they are its words.
+  if (withHeaders && !t.rows.length) put('points', { kind: 'li', html: t.headers.filter(Boolean).map(esc).join(' — ') });
   for (const row of t.rows) {
     if (isSteps) {
       const act = cell(row, col('action')), exp = cell(row, col('expect')), say = cell(row, col('say')), why = cell(row, col('explain'));
@@ -294,8 +310,9 @@ function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: 
       const q = cell(row, col('question'));
       const rest = row.map((c, i) => (i !== col('question') && runsText(c).trim() ? runsHtml(c) : '')).filter(Boolean).join(' — ');
       if (q) put('points', { kind: 'li', html: `<strong>${runsHtml(q)}</strong>`, extra: rest || undefined });
+      else if (rest) put('points', { kind: 'li', html: rest });
     } else {
-      const cells = row.map(c => (runsText(c).trim() ? runsHtml(c) : '')).filter(Boolean);
+      const cells = row.map((c, i) => (runsText(c).trim() ? (withHeaders && i && t.headers[i] ? `${esc(t.headers[i])}: ` : '') + runsHtml(c) : '')).filter(Boolean);
       if (!cells.length) continue;
       const head = cells[0].startsWith('<strong>') ? cells[0] : `<strong>${cells[0]}</strong>`;
       put('points', { kind: 'li', html: `${head}${cells.length > 1 ? ' — ' + cells.slice(1).join(' — ') : ''}` });
@@ -305,11 +322,14 @@ function convertTable(t: Extract<Block, { type: 'table' }>, put: (b: Bucket, i: 
 
 // ---------------------------------------------------------------- document
 
-export function buildDemo(st: Structured, opts: { fileName: string; sizeBytes: number; pageCount: number; ocrUsed: boolean; images: Map<number, number>; unreadablePages?: number[] }): Demo {
+export function buildDemo(st: Structured, opts: { kind?: SourceKind; fileName: string; sizeBytes: number; pageCount: number; ocrUsed: boolean; images: Map<number, number>; unreadablePages?: number[] }): Demo {
+  const kind = opts.kind ?? 'pdf';
+  // A speech may well say "**Say it with me:** …", so outside a PDF only the exact label counts.
+  const isSay = (label: string) => (kind === 'pdf' ? bucketForLabel(label) === 'script' : /^(say|you say|what to say|script|talk ?track|wording)$/i.test(label));
   const explicitSay = st.sections.some(s => s.blocks.some(b =>
     (b.type === 'table' && b.headers.some(h => roleOf(h, b.headers) === 'say')) ||
-    ((b.type === 'para' || b.type === 'bullet') && (() => { const l = labelOf(b.runs); return !!l && bucketForLabel(l.label) === 'script'; })())));
-  const ctx: Ctx = { explicitSay };
+    ((b.type === 'para' || b.type === 'bullet') && (() => { const l = labelOf(b.runs); return !!l && isSay(l.label); })())));
+  const ctx: Ctx = { explicitSay, file: kind === 'pdf' ? 'PDF' : 'file', asWritten: kind !== 'pdf' && !explicitSay };
   const flaggedPages = new Set<number>();
   const sections = st.sections.map(s => convertSection(s, ctx, opts.images, flaggedPages));
 
@@ -317,13 +337,15 @@ export function buildDemo(st: Structured, opts: { fileName: string; sizeBytes: n
   if (opts.ocrUsed) notes.push({ id: uid(), level: 'warn', message: 'Some or all text was read with OCR (the PDF is scanned). Check names, numbers and product terms carefully. OCR cannot detect bold text or tables reliably.' });
   if (opts.unreadablePages?.length) notes.push({ id: uid(), level: 'warn', message: `No readable text on page ${opts.unreadablePages.join(', ')}. The page may be scanned and OCR could not read it. Check the PDF and add the content yourself.` });
   if (st.method === 'pages') notes.push({ id: uid(), level: 'warn', message: 'No clear section headings were found, so one section was created per page. Rename, merge or split them as needed.' });
+  if (st.settingsLeftOut) notes.push({ id: uid(), level: 'info', message: 'The settings lines at the top of the file were left out. If they were part of your talk, add them to the script.' });
+  if (st.method === 'dividers') notes.push({ id: uid(), level: 'warn', message: `No headings were found, so a new section starts at each ${kind === 'text' ? 'larger gap or ' : ''}divider line. Rename, merge or split them as needed.` });
   if (st.method === 'single') notes.push({ id: uid(), level: 'warn', message: 'No section headings were found, so everything is in one section. Use Split to divide it.' });
   if (!sections.some(s => s.kind !== 'reference')) sections.forEach(s => { s.kind = 'main'; });
 
   const generic = /^(demo(nstration)? plan|plan|presentation|agenda|script|notes|untitled|document)$/i;
   let name = st.title && !generic.test(st.title.trim()) ? st.title : undefined;
   if (!name && st.subtitle) name = st.subtitle.split(/[:–—|]/)[0].trim();
-  if (!name) name = opts.fileName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim();
+  if (!name) name = opts.fileName.replace(/\.(pdf|txt|md|markdown)$/i, '').replace(/[-_]+/g, ' ').trim();
 
   const now = new Date().toISOString();
   return {
@@ -332,7 +354,7 @@ export function buildDemo(st: Structured, opts: { fileName: string; sizeBytes: n
     name: name || 'Untitled script',
     createdAt: now,
     updatedAt: now,
-    source: { fileName: opts.fileName, sizeBytes: opts.sizeBytes, pageCount: opts.pageCount, importedAt: now, ocrUsed: opts.ocrUsed },
+    source: { kind, fileName: opts.fileName, sizeBytes: opts.sizeBytes, pageCount: opts.pageCount, importedAt: now, ocrUsed: opts.ocrUsed },
     notes,
     sections,
   };

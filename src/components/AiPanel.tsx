@@ -114,7 +114,7 @@ export function AiPanel({ ai, section, next, onApply, onClose }: Props) {
               <summary>What will be {ai.mode === 'local' ? 'sent to the model' : 'in the prompt'} ({items.length} item{items.length === 1 ? '' : 's'} from this section{task === 'transition' ? ' and the next' : ''})</summary>
               <ol>{items.map(i => <li key={i.id}><code>{i.id}</code> <span className="muted">{i.kind}</span> {i.text}</li>)}</ol>
             </details>
-            {suspicious.length > 0 && <div className="flag warn"><Icon name="alert" size={15} /><span>{suspicious.join(', ')} {suspicious.length === 1 ? 'looks' : 'look'} like instructions aimed at an AI (possibly hidden in the PDF). {suspicious.length === 1 ? 'It is' : 'They are'} sent as text only, and any suggestion that repeats {suspicious.length === 1 ? 'it' : 'them'} will be flagged. Consider removing {suspicious.length === 1 ? 'it' : 'them'} from the section first.</span></div>}
+            {suspicious.length > 0 && <div className="flag warn"><Icon name="alert" size={15} /><span>{suspicious.join(', ')} {suspicious.length === 1 ? 'looks' : 'look'} like instructions aimed at an AI (possibly hidden in the file you imported). {suspicious.length === 1 ? 'It is' : 'They are'} sent as text only, and any suggestion that repeats {suspicious.length === 1 ? 'it' : 'them'} will be flagged. Consider removing {suspicious.length === 1 ? 'it' : 'them'} from the section first.</span></div>}
             {stage.k === 'error' && <div className="flag warn"><Icon name="alert" size={15} /><span>{stage.message}</span></div>}
             <div className="modal-actions">
               <button className="btn ghost" onClick={close}>Cancel</button>
