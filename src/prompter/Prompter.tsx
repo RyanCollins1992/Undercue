@@ -86,6 +86,9 @@ export function Prompter() {
   const [hovering, setHovering] = useState(false);
   const [speaking, setSpeaking] = useState(true);            // from the silence monitor
   const [silenceErr, setSilenceErr] = useState<string | null>(null);
+  /** the silence monitor's microphone went away, and hasn't been opened again */
+  const [micLost, setMicLost] = useState(false);
+  const [micTry, setMicTry] = useState(0);                   // goes up to open the microphone again after a loss
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [timer, setTimer] = useState({ start: Date.now(), pausedAt: 0 as number, offset: 0 });
   const [, tick] = useState(0);
@@ -493,16 +496,20 @@ export function Prompter() {
 
   // Microphone volume monitor for "pause when I stop talking" (auto-scroll only).
   useEffect(() => {
-    if (!scrolling || !pp.pauseOnSilence || voiceOn) { setSpeaking(true); setSilenceErr(null); return; }
-    const m = new SilenceMonitor(setSpeaking, setSilenceErr, ppRef.current.micId);
+    if (!scrolling || !pp.pauseOnSilence || voiceOn) { setSpeaking(true); setSilenceErr(null); setMicLost(false); setMicTry(0); return; }
+    // A lost microphone pauses the script: it must not start moving by itself while the presenter is silent.
+    const m = new SilenceMonitor(setSpeaking, (msg, lost) => { setSilenceErr(msg); if (lost) { setMicLost(true); setScrollPaused(true); } }, ppRef.current.micId);
     setSpeaking(false);
-    m.start();
+    m.start().then(on => {
+      // Trying again after a loss: only a microphone that opens ends the pause.
+      if (on && micTry) { setSilenceErr(null); setMicLost(false); setScrollPaused(false); }
+    });
     return () => m.stop();
-  }, [scrolling, pp.pauseOnSilence, voiceOn]);
+  }, [scrolling, pp.pauseOnSilence, voiceOn, micTry]);
 
   const togglePause = () => {
     if (voiceOn) { voice.setPaused(!voice.paused); return; }
-    if (!scrolling) { setScrolling(true); setScrollPaused(false); return; }
+    if (!scrolling) { voice.stop(); setScrolling(true); setScrollPaused(false); return; }
     setScrollPaused(p => !p);
   };
   const togglePauseRef = useRef(togglePause); togglePauseRef.current = togglePause;
@@ -554,6 +561,23 @@ export function Prompter() {
         {...hint(d.label, `${d.tip}. ${prettyAccel(sc.cycleDensity)} switches view.`)} onClick={() => setDensity(d.k)}>{small ? d.short : d.label}</button>)}
     </div>
   );
+
+  /** Auto-scroll's state. The small views have room for it only when something is wrong with the microphone. */
+  const scrollStrip = (small?: boolean) => {
+    if (!scrolling || (small && !silenceErr)) return null;
+    return (
+      <div className={`p-scroll${holdReason ? ' held' : ''}${micLost ? ' lost' : ''}`}>
+        <button className="p-icon" onClick={togglePause} {...iconHint(scrollPaused ? 'Resume' : 'Pause', `${scrollPaused ? 'Starts' : 'Stops'} the script scrolling (${prettyAccel(sc.togglePause)}).`)}><Icon name={scrollPaused ? 'play' : 'pause'} size={13} /></button>
+        <span className="p-scroll-state" role={silenceErr ? 'status' : undefined}>{micLost ? `${silenceErr} ${holdReason ?? 'Scrolling without it'}` : silenceErr ?? holdReason ?? 'Auto-scrolling'}</span>
+        {micLost && <button className="p-icon" onClick={() => setMicTry(n => n + 1)} {...iconHint('Use the microphone again', 'Auto-scroll goes back to waiting while you are silent.')}><Icon name="mic" size={13} /></button>}
+        {!small && <>
+          <button className="p-icon" onClick={() => setSpeed(-4)} {...iconHint('Slower', 'Slows down auto-scroll.')}><Icon name="minus" size={12} /></button>
+          <b>{pp.autoScrollSpeed}</b>
+          <button className="p-icon" onClick={() => setSpeed(4)} {...iconHint('Faster', 'Speeds up auto-scroll.')}><Icon name="plus" size={12} /></button>
+        </>}
+      </div>
+    );
+  };
 
   const deviceAndSafety = () => (
     <>
@@ -625,6 +649,7 @@ export function Prompter() {
           {refSection ? <SectionView s={refSection} mode="full" /> : <SectionView s={section} mode="focus" density={density} hideReminders />}
         </div>
         <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next && !refSection} pauseKey={prettyAccel(sc.togglePause)} />
+        {scrollStrip(true)}
         <div className="p-foot compact">
           <button className="p-icon" {...iconHint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
           {progress()}
@@ -686,6 +711,7 @@ export function Prompter() {
           {refSection ? <SectionView s={refSection} mode="full" /> : <SectionView s={section} mode="focus" density={density} />}
         </div>
         {(voice.state === 'error' || voice.state === 'loading') && <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next} />}
+        {scrollStrip(true)}
         <div className="p-foot compact">
           <button className="p-icon" {...iconHint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
           {progress()}
@@ -747,15 +773,7 @@ export function Prompter() {
       </div>
 
       <VoiceStrip voice={voice} show={pp.showHeard} nextKey={prettyAccel(sc.next)} hasNext={!!next && !refSection} pauseKey={prettyAccel(sc.togglePause)} />
-      {scrolling && (
-        <div className={`p-scroll${holdReason ? ' held' : ''}`}>
-          <button className="p-icon" onClick={togglePause} {...iconHint(scrollPaused ? 'Resume' : 'Pause', `${scrollPaused ? 'Starts' : 'Stops'} the script scrolling (${prettyAccel(sc.togglePause)}).`)}><Icon name={scrollPaused ? 'play' : 'pause'} size={13} /></button>
-          <span className="p-scroll-state">{silenceErr ?? holdReason ?? 'Auto-scrolling'}</span>
-          <button className="p-icon" onClick={() => setSpeed(-4)} {...iconHint('Slower', 'Slows down auto-scroll.')}><Icon name="minus" size={12} /></button>
-          <b>{pp.autoScrollSpeed}</b>
-          <button className="p-icon" onClick={() => setSpeed(4)} {...iconHint('Faster', 'Speeds up auto-scroll.')}><Icon name="plus" size={12} /></button>
-        </div>
-      )}
+      {scrollStrip()}
       <div className="p-foot">
         <button className="p-btn" onClick={prevSection} disabled={cur === 0} {...hint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)}><Icon name="chevronLeft" size={15} />Prev</button>
         <button className="p-icon" onClick={back} disabled={!session.history.length} {...iconHint('Go back', 'Returns to the section you were on before.')}><Icon name="history" size={15} /></button>

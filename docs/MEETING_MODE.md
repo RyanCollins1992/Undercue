@@ -19,7 +19,7 @@ The first time, Undercue places the window at the top centre of your main displa
 | Top bar | Section number and title, elapsed time, capture-protection status, script view (Full / Prompts / Keys), voice following, layout settings, Hide, End |
 | Reminder strip | The section's first reminder ("Don't forget…") and time spent in the section against its planned minutes (changes colour when time is short, red when over). With planned minutes in the script, also whether you are ahead or behind |
 | Script | The current section in the chosen script view. A faint line marks the **reading line**, where voice following keeps the line you are reading |
-| Voice strip | Listening state, "Off script" when you have stepped away from the script, your pace in words per minute, and "End of section" when you reach the end |
+| Voice strip | Listening state, "Off script" when you have stepped away from the script, your pace in words per minute, and "End of section" when you reach the end. It also appears if auto-scroll has a problem with the microphone |
 | Bottom bar | Previous, progress through the sections (click to jump), Next |
 
 ## Script views
@@ -44,7 +44,7 @@ Press **Ctrl + Alt + Q**, type a word from the question, and press **Enter** to 
 - **Display:** which monitor to use, when more than one is connected.
 - **Text:** left-aligned or centred, text size, reading-line height (15–60%), background opacity.
 - **Lock position and size**, and **Show timer**.
-- **Microphone:** which microphone voice following and "pause when I stop talking" use. If the chosen one is unplugged, Undercue falls back to the system default.
+- **Microphone:** which microphone voice following and "pause when I stop talking" use. If the chosen one is missing when you start, Undercue falls back to the system default. If it's unplugged while in use, Undercue tells you and waits for you.
 - **Hide from screen capture**, with the exact status and any Windows error code.
 - **Click-through** (see below).
 
@@ -142,6 +142,7 @@ These need real hardware, real meetings, and a second device to watch the remote
 | 22 | Voice following with Teams and Zoom using the same microphone at the same time | | | |
 | 23 | Voice following with background noise (fan, café audio) and different speakers/accents | | | |
 | 24 | Switch Full / Prompts / Keys while voice following: place is kept | | | |
+| 24b | Unplug the headset during voice following, then during auto-scroll with "pause when I stop talking": the message appears, the place is kept, and it carries on when asked. Try it with that headset chosen, and with System default | | | |
 | 25 | Resize and move the window during a meeting: stays readable, layout remembered | | | |
 
 Report every failure with the meeting app's version, the Windows build (`winver`), the sharing option used, and a photo of the remote screen.

@@ -47,7 +47,7 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 
 - **Voice following**: listens through the microphone, on this computer, and keeps your place within a section. It never changes section.
 - **Off script**: voice following no longer matches what you say, so it holds your place until you return.
-- **Pause on silence** (`pauseOnSilence`): pauses auto-scroll when you stop talking. It uses volume only, not words.
+- **Pause on silence** (`pauseOnSilence`): pauses auto-scroll when you stop talking. It uses volume only, not words. If the microphone goes away, auto-scroll stays paused until you press Resume or the microphone opens again.
 - **AI mode** (`AiMode`): off (the default), local model or copy prompt.
 - **Local model** (`local`): an AI model run by another program on this computer, such as Ollama. Models that Undercue recognises as cloud models are refused.
 - **Copy prompt** (`copy`): AI help without a connection. You carry the prompt to an AI tool, and its reply back, yourself.

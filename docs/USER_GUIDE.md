@@ -135,7 +135,7 @@ Click **Start teleprompter** (or **Present** on the library card).
 **Pause and resume.** One control pauses whichever is moving the text:
 - **Ctrl + Alt + P** (or Space when the teleprompter has focus) pauses and resumes. With auto-scroll on, it holds the text still. With voice following on, Undercue keeps listening but stops following, which is useful while you answer a question. Anything said while paused is ignored when you resume, so it can't make the text jump.
 - **Pause while the pointer is over the text** (on by default): auto-scroll holds still while your mouse is over the script, so you can read or scroll by hand.
-- **Pause when I stop talking** (off by default, Display panel): auto-scroll moves only while you are speaking and waits when you stop. It uses microphone volume only (no speech recognition) and adapts to background noise such as fans.
+- **Pause when I stop talking** (off by default, Display panel): auto-scroll moves only while you are speaking and waits when you stop. It uses microphone volume only (no speech recognition) and adapts to background noise such as fans. If the microphone is unplugged, the script pauses and says so. **Resume** carries on without it, and the microphone button beside it tries the microphone again.
 - Scrolling by hand always wins. Auto-scroll eases in and out instead of jerking, and a strip above the footer always says why it's paused, with quick − / + speed buttons.
 
 **Quick answers.** When someone asks a question, find your prepared reply in the script's Reference sections:
@@ -148,7 +148,7 @@ Click **Start teleprompter** (or **Present** on the library card).
 - Auto-scroll and voice following wait while an answer is open. It works in Meeting Mode, compact and expanded, but does nothing while the teleprompter is hidden.
 - The search matches your own words. It doesn't use AI and won't find words that mean the same thing.
 
-**Voice following (optional).** Click the microphone button to have Undercue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. See [VOICE.md](VOICE.md).
+**Voice following (optional).** Click the microphone button to have Undercue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. If the microphone is unplugged, Undercue keeps your place and tells you; click the button again to carry on. See [VOICE.md](VOICE.md).
 
 Undercue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
 

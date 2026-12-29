@@ -161,7 +161,13 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
       engine.current = new VoiceEngine({
         onPartial: t => onWords(true, t),
         onFinal: t => onWords(false, t),
-        onState: (s, m) => { setState(s); setMessage(m); if (s !== 'listening') { setLevel(0); clearPaint(); } else paint(); },
+        onState: (s, m) => {
+          setState(s); setMessage(m);
+          if (s === 'listening') { paint(); return; }
+          setLevel(0); clearPaint();
+          // it stopped by itself (a lost microphone): the next start follows straight away, as after stop()
+          if (s === 'error') { setNearEnd(false); pausedRef.current = false; setPausedState(false); }
+        },
         onLevel: l => setLevel(prev => (Math.abs(prev - l) > 0.05 ? l : prev)),
       });
     }

@@ -159,6 +159,7 @@ body.prompter-body #root { height: 100%; padding: 6px; }
 .p-scroll b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text); }
 .p-scroll-state { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-scroll.held .p-scroll-state { color: var(--remind); }
+.p-scroll.lost .p-scroll-state { white-space: normal; line-height: 1.35; }
 .p-voice.paused { color: var(--remind); background: var(--remind-soft); padding-left: 6px; }
 .p-voice.paused .p-icon { width: 24px; height: 24px; color: var(--remind); }
 
