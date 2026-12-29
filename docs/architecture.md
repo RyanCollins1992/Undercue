@@ -32,7 +32,7 @@ flowchart TB
   native <--> store
   native -->|"hotkeys, always on top,<br/>asks to be left out of screen capture"| windows
   windows -->|"screen you share"| meeting
-  meeting -.->|"teleprompter hidden?<br/>not yet tested"| others
+  meeting -.->|"teleprompter hidden?<br/>seen to work on Discord only"| others
   native <-->|"this computer only, off by default"| ai
   main <-.->|"Copy prompt, and the reply"| user
   user <-.->|"you copy and paste"| tool
@@ -74,7 +74,7 @@ Scripts and settings each have a backup beside them (`.bak`), and a damaged file
 
 - **Copy prompt:** if you paste the prompt into an online AI tool, your notes go to that tool. The prompt also stays on the Windows clipboard, where other programs can read it.
 - **A local AI program** is separate software. Undercue refuses cloud models it can recognise, but can't control what that program does with the text.
-- **Your meeting app** sends your shared screen to other people. Undercue asks Windows to leave the teleprompter out. Whether that works in a real call is **not yet tested**: see [SCREEN_SHARING.md](SCREEN_SHARING.md) for how to check. The main window has no such protection, so a script open there is visible if you share it.
+- **Your meeting app** sends your shared screen to other people. Undercue asks Windows to leave the teleprompter out. That worked in one real call on Discord. Other meeting apps are **not yet tested**, and it is never guaranteed: see [SCREEN_SHARING.md](SCREEN_SHARING.md) for how to check. The main window has no such protection, so a script open there is visible if you share it.
 - **Building Undercue** (not using it) downloads its packages and the speech model.
 
 ## Planned, not built yet

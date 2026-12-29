@@ -24,7 +24,9 @@ Undercue does not record meetings, capture audio or video, read Teams messages, 
 - Remote-desktop sessions, virtual machines, screen recorders that use other capture methods, and anyone photographing your screen are not covered.
 - Your company's endpoint or DLP software might change capture behaviour.
 
-**This has not been tested in Teams or any other meeting app.** On a Windows 11 PC, Windows accepted the request and reported it active. Nobody has yet checked a real shared screen from a second device, so run the test below on your own computer before relying on it.
+**Tested in one real call so far, on Discord.** On a Windows 11 PC, with the whole screen shared, the other people in the call could not see the teleprompter. They could see Undercue's main window, which is never hidden: it shows your script names, so minimise it before you share.
+
+**Teams, Zoom, Google Meet and Webex have not been tested.** Nor have call recordings, or sharing a single window. A result in one app says nothing about another, so run the test below with the app you use before relying on it.
 
 ## Test procedure (5 minutes, do it before the real demo)
 
