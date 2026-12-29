@@ -56,6 +56,8 @@ export function Prompter() {
   const meetingRef = useRef(meeting); meetingRef.current = meeting;
   /** panic hide: the script is not rendered at all while hidden */
   const [blank, setBlank] = useState(false);
+  /** the same, but known at once: hotkeys still arrive while hidden, and must not turn the microphone on */
+  const hidden = useRef(false);
   const [safety, setSafety] = useState<SafetyState | null>(null);
   const [capDetail, setCapDetail] = useState<string | null>(null);
   const [capNote, setCapNote] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export function Prompter() {
   }), [demoId, loadDemo, applyCapture]);
 
   // ---------- panic hide, click-through and capture checks ----------
-  useEffect(() => onBlank(b => { setBlank(b); if (b) { voiceStopRef.current(); setScrolling(false); setPanel(null); } }), []);
+  useEffect(() => onBlank(b => { hidden.current = b; setBlank(b); if (b) { voiceStopRef.current(); setScrolling(false); setPanel(null); } }), []);
   useEffect(() => { safetyState().then(setSafety); return onSafety(setSafety); }, []);
   useEffect(() => {
     if (!ready || blank) return;
@@ -348,7 +350,7 @@ export function Prompter() {
   const voiceStop = voice.stop;
   const voiceStopRef = useRef(voiceStop); voiceStopRef.current = voiceStop;
   // Hiding goes through the native side (same path as the panic hotkey): blank, then hide.
-  const hide = useCallback(async () => { voiceStop(); setBlank(true); await prompterVisibility('hide'); }, [voiceStop]);
+  const hide = useCallback(async () => { hidden.current = true; voiceStop(); setBlank(true); await prompterVisibility('hide'); }, [voiceStop]);
   const toggleVisible = useCallback(async () => { if (await isVisible()) await hide(); else await prompterVisibility('show'); }, [hide]);
   // After the hotkey the keyboard is here while the search is open, and goes back when it closes.
   const searching = panel === 'reference';
@@ -377,6 +379,7 @@ export function Prompter() {
     catch (e) { setCtError(String(e)); }
   }, [safety]);
   const toggleVoice = () => {
+    if (hidden.current) return;
     if (voiceOn) { voice.stop(); return; }
     if (!pp.voiceConsent) { setPanel('voice'); return; }
     setScrolling(false);
@@ -508,6 +511,7 @@ export function Prompter() {
   }, [scrolling, pp.pauseOnSilence, voiceOn, micTry]);
 
   const togglePause = () => {
+    if (hidden.current) return;
     if (voiceOn) { voice.setPaused(!voice.paused); return; }
     if (!scrolling) { voice.stop(); setScrolling(true); setScrollPaused(false); return; }
     setScrollPaused(p => !p);

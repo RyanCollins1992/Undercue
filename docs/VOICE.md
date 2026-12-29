@@ -29,7 +29,7 @@ Audio is **never recorded, saved or sent anywhere**. The recognised words are ke
 ## Permissions and privacy
 
 - Microphone access is granted **only to the teleprompter window** (`on_permission_request` in `src-tauri/src/lib.rs`). Camera, location, notifications and every other web permission are **always denied** for all windows.
-- Undercue only opens the microphone after you click Start listening. Windows shows its microphone-in-use icon in the taskbar while Undercue is listening.
+- Undercue only opens the microphone when you turn on voice following, or auto-scroll with *pause when I stop talking*, and never while the teleprompter is hidden. Windows shows its microphone-in-use icon in the taskbar while it's in use.
 - Windows must allow desktop apps to use the microphone: **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**. On a managed laptop this may be controlled by IT. If it is blocked, Undercue shows a clear message and the rest of the app works as normal.
 - Teams and Undercue can use the same microphone at the same time (Windows shared audio mode).
 - On first use, the Vosk engine caches the unpacked model (about 40 MB) in the app's own WebView storage under `%LOCALAPPDATA%\io.github.ryancollins1992.undercue\EBWebView` so it starts faster next time. It is removed with the app data.
@@ -58,4 +58,4 @@ The English model (about 40 MB) is **downloaded at build time only** by `scripts
 
 Tested in Chromium (the same engine as WebView2) under Undercue's production security policy, with all external network requests blocked. A synthetic voice (espeak-ng) played the Opening and Part 1 scripts of a real demo plan through a fake microphone. Undercue followed both sections to the end and made the Next button glow. It never changed section, and it skipped the ▸ cue lines in Part 1.
 
-The pipeline test used a similar Vosk English model available offline in the build environment, because the official model's download site was not reachable there. **Not yet tested:** the official model, a real microphone, real voices and accents, and the Windows microphone permission flow. Rehearse with it before relying on it live.
+The pipeline test used a similar Vosk English model available offline in the build environment, because the official model's download site was not reachable there. The owner has since used it once on Windows 11 with the official model, a real headset and their own voice, and it followed. **Not yet tested:** other voices, accents and microphones, a full run, and the Windows microphone permission flow. Rehearse with it before relying on it live.

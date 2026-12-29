@@ -52,7 +52,7 @@ Press **Ctrl + Alt + Q**, type a word from the question, and press **Enter** to 
 
 - **Ctrl + Alt + H** (configurable in Settings) works while Teams, Zoom or any other app is focused.
 - It is registered by Undercue's native code, not the web page, so it still works if the teleprompter page is busy.
-- Hiding first blanks the script, then hides the window. Voice following and auto-scroll stop. The app keeps running.
+- Hiding first blanks the script, then hides the window. Voice following and auto-scroll stop, and their hotkeys do nothing until you show it again, so the microphone can't come on while it's hidden. The app keeps running.
 - Pressing it again shows the window. Capture protection is re-checked before the window becomes visible, and click-through is switched off.
 - Showing the window, or switching click-through with its hotkey, leaves the keyboard with your meeting app. If Windows lets the teleprompter take the focus, Undercue gives it straight back, so holding Space to unmute still goes to Teams or Zoom.
 - **Fallbacks:**
