@@ -128,6 +128,12 @@ Results on Windows 11 Pro 26H2, Node 24, WebView2 159.0.4402.78:
 - **Broken on purpose**, one at a time: script left on the page after panic hide, capture protection not set, second copy allowed, the teleprompter allowed to delete scripts, a hint that blinks. Each was caught.
 - Not tested here: speech, text recognition, the AI assistant, keeping the keyboard focus in another app, several monitors, sleep, installers, and a real screen share.
 
+## Results from a real screen share
+
+- Discord on Windows 11 (build 26300), whole screen shared, Meeting Mode open: **the other people in the call could not see the teleprompter**. Undercue's main window was visible to them, as expected.
+- The teleprompter also disappeared from view when a Windows screenshot was started. That fits the same setting, which leaves it out of the picture; whether it came straight back was not recorded.
+- Not tested: Teams, Zoom, Google Meet, Webex, recordings, sharing a single window, and hiding and showing the teleprompter during the share.
+
 ## Results from the Meeting Mode session
 
 - Unit tests: **71 passed** (1 skipped without `CUE_SAMPLE_PDF`).

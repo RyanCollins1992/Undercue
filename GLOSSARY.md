@@ -33,7 +33,7 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 - **Click-through** (`clickThrough`, Ctrl+Alt+T by default): mouse clicks pass through the teleprompter to the window behind.
 - **Safety hotkeys**: panic hide and click-through. Once the main window has loaded, native code owns them, so they work even if a page is busy.
 - **Page hotkeys**: the teleprompter's other hotkeys, such as next section. Native code registers them only while it is open.
-- **Capture protection** (`captureExclusion`): asking Windows to leave the teleprompter, and only the teleprompter, out of screen captures. Whether people in a real call can see it is **not yet tested**.
+- **Capture protection** (`captureExclusion`): asking Windows to leave the teleprompter, and only the teleprompter, out of screen captures. In one real call on Discord, other people couldn't see it. Teams, Zoom, Google Meet and Webex are **not yet tested**, and it is never guaranteed.
 - **Protected** (`excluded`): Windows accepted that request. It doesn't prove that other people can't see the window.
 
 ## Voice and AI

@@ -118,7 +118,8 @@ These need real hardware, real meetings, and a second device to watch the remote
 | 5 | Google Meet in Chrome: entire screen: absent | | | |
 | 6 | Google Meet in Edge: entire screen: absent | | | |
 | 7 | Webex: entire screen: absent | | | |
-| 8 | Windows Snipping Tool / PrtScn screenshot: absent | | | |
+| 7b | Discord desktop: entire screen: absent | Pass (one call, reported by the other people in it) | | |
+| 8 | Windows Snipping Tool / PrtScn screenshot: absent | Seen by the owner: it disappears when a screenshot starts | | |
 | 9 | Teams or Zoom **recording** of a shared screen: absent | | | |
 | 10 | Status chip says Protected, and the Settings detail shows no error code | | | |
 | 11 | Panic hotkey with Teams focused: hides instantly, shows again, script back | | | |

@@ -465,7 +465,8 @@ Record: app versions, `winver` build, sharing option, and a photo of the remote 
 | 5 | Google Meet in Chrome: entire screen: absent | | |
 | 6 | Google Meet in Edge: entire screen: absent | | |
 | 7 | Webex: entire screen: absent | | |
-| 8 | Snipping Tool / PrtScn screenshot: absent | | |
+| 7b | Discord desktop: entire screen: absent | | Pass (one call, reported by the other people in it) |
+| 8 | Snipping Tool / PrtScn screenshot: absent | Seen by the owner: it disappears when a screenshot starts | n/a |
 | 9 | Teams or Zoom **recording** of a shared screen: absent | | |
 | 10 | Status chip says Protected; Settings detail shows no error code | Pass (Stage 5 build: affinity `0x11`, "Protected" text, no error code, no repeated notice) | n/a |
 | 11 | Panic hotkey with Teams focused: hides instantly, shows again, script back | | n/a |
