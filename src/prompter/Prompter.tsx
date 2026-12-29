@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Demo, Density, DisplayMode, MeetingAnchor, Prefs, Session, Shortcuts } from '../model';
 import { DEFAULT_PREFS, referenceSections, runSections } from '../model';
 import { store } from '../lib/store';
@@ -10,6 +10,7 @@ import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
 import { onBlank, onPrompterShortcut, onPrompterShortcutsFailed, onSafety, prompterVisibility, safetyState, setClickThrough, setPrompterShortcuts, type SafetyState } from '../lib/safety';
 import { listMics } from '../lib/voice/engine';
 import { isLost, type LostTrack } from '../lib/placement';
+import { paceToSave, planTalk, sayTime, startOf, talkClock, timeState, type TalkStart } from '../lib/readTime';
 import { Icon } from '../components/Icon';
 import { SectionView } from '../components/SectionView';
 import { useVoiceFollow } from './useVoiceFollow';
@@ -49,7 +50,12 @@ export function Prompter() {
   const [capNote, setCapNote] = useState<string | null>(null);
   const [mics, setMics] = useState<{ id: string; label: string }[]>([]);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  const [sectionStart, setSectionStart] = useState(Date.now());
+  /** the timer's reading when this section was opened */
+  const [sectionMark, setSectionMark] = useState(0);
+  /** where, and at what timer reading, this talk was started: it may be part-way through the script */
+  const [talkStart, setTalkStart] = useState<TalkStart | null>(null);
+  /** Read when a script opens, so the plan doesn't shift while you present. */
+  const [pace, setPace] = useState(DEFAULT_PREFS.prompter.pace);
   const [demo, setDemo] = useState<Demo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
@@ -110,6 +116,7 @@ export function Prompter() {
     (async () => {
       const p = await store.loadPrefs();
       setPrefs(p);
+      setPace(p.prompter.pace);
       document.documentElement.dataset.theme = p.theme;
       const s = p.sessions[demoId];
       if (s) setSession({ current: s.current ?? 0, completed: s.completed ?? [], history: s.history ?? [] });
@@ -143,6 +150,7 @@ export function Prompter() {
     }
     if (e.type === 'prompter-load' && e.id !== demoId) {
       const p = await store.loadPrefs();
+      setPace(p.prompter.pace);
       const s = p.sessions[e.id];
       setSession(s ? { current: s.current, completed: s.completed, history: s.history } : { current: 0, completed: [], history: [] });
       setTimer({ start: Date.now(), pausedAt: 0, offset: 0 });
@@ -237,7 +245,6 @@ export function Prompter() {
     });
     setRefIdx(null);
     setPanel(null);
-    setSectionStart(Date.now());
     body.current?.scrollTo({ top: 0 });
   }, [run]);
   useEffect(() => { voice.resetPosition(); }, [shownId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -261,6 +268,8 @@ export function Prompter() {
   const restart = () => {
     setSession({ current: 0, completed: [], history: [] });
     setTimer({ start: Date.now(), pausedAt: 0, offset: 0 });
+    setSectionMark(0);
+    if (demo) setTalkStart(startOf(null, demo.id, run, 0, 0));
     setConfirmRestart(false);
     setPanel(null);
     body.current?.scrollTo({ top: 0 });
@@ -360,9 +369,28 @@ export function Prompter() {
 
   // ---------- timer ----------
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
-  const elapsed = Math.max(0, ((timer.pausedAt || Date.now()) - timer.start - timer.offset) / 1000);
+  const readTimer = () => Math.max(0, ((timer.pausedAt || Date.now()) - timer.start - timer.offset) / 1000);
+  const elapsed = readTimer();
   const toggleTimer = () => setTimer(t => (t.pausedAt ? { ...t, offset: t.offset + (Date.now() - t.pausedAt), pausedAt: 0 } : { ...t, pausedAt: Date.now() }));
-  const planned = run.reduce((a, s) => a + (s.minutes ?? 0), 0);
+  useLayoutEffect(() => { setSectionMark(readTimer()); }, [section?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (demo && section) setTalkStart(s => startOf(s, demo.id, run, cur, readTimer()));
+  }, [demo, run, cur, Math.floor(elapsed)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => planTalk(run, pace), [run, pace]);
+  const clock = talkClock(plan, talkStart ?? startOf(null, '', run, cur, elapsed), run, cur, elapsed);
+  const keeping = pp.showTimer ? clock.keeping : null;
+  const talkTime = timer.pausedAt ? 'paused' : clock.state;
+  const timerText = `Time since you started${plan.planned ? `, of ${fmt(clock.limit)} planned${plan.total - clock.limit > 1 ? ' from the section you started at' : ''}. A section with no planned minutes counts as its estimated time` : ''}.${talkTime === 'soon' ? ' Your planned time is nearly up.' : talkTime === 'over' ? ' You are over your planned time.' : ''}${!plan.planned && plan.total ? ` The script takes about ${sayTime(plan.total)} to say.` : ''} Click to ${timer.pausedAt ? 'resume' : 'pause'}.`;
+  const paceHint = hint('Ahead or behind', 'Compares the timer with the planned minutes of your sections. A section with none counts as its estimated time.');
+  // Keep the measured pace. If it is changed in Settings meanwhile, or another script opens, measure afresh.
+  const knownPace = useRef(pp.pace);
+  const resetPace = voice.resetPace;
+  useEffect(() => { resetPace(); }, [demoId, resetPace]);
+  useEffect(() => {
+    if (pp.pace !== knownPace.current) { knownPace.current = pp.pace; resetPace(); return; }
+    const v = paceToSave(knownPace.current, voice.talkPace);
+    if (v) { knownPace.current = v; savePrompter(p => { p.prompter.pace = v; }); }
+  }, [pp.pace, voice.talkPace, savePrompter, resetPace]);
 
   // ---------- auto-scroll (manual scrolling always wins) ----------
   // Why auto-scroll is currently holding still (null = moving).
@@ -443,8 +471,9 @@ export function Prompter() {
     const r = await placeForMeeting(anchor, monitor, MEETING);
     if (r) updatePrefs(p => { p.prompter.meeting.rect = r; });
   };
-  const secElapsed = (Date.now() - sectionStart) / 1000;
-  const overTime = !!section.minutes && secElapsed > section.minutes * 60;
+  const secElapsed = Math.max(0, elapsed - sectionMark);
+  const sectionTime = timeState(secElapsed, (section.minutes ?? 0) * 60);
+  const sectionHint = `${fmt(secElapsed)} spent on this section, of ${section.minutes} min planned.${sectionTime === 'soon' ? ' The time is nearly up.' : sectionTime === 'over' ? ' You are over the time.' : ''}`;
 
   const hideText = `Hides the teleprompter at once. ${safety?.panicRegistered ? `${prettyAccel(sc.toggleVisible)} shows it again.` : 'To show it again, use the main Undercue window or its tray icon.'}`;
 
@@ -486,8 +515,8 @@ export function Prompter() {
           <span className="p-count" data-tauri-drag-region={!pp.locked || undefined}>{cur + 1}<span>/{run.length}</span></span>
           <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} {...hint(section.title)}>{section.title}</span>
           {pp.showTimer && (
-            <button className={`p-timer small${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} {...hint('Timer', `Time since you started${planned ? `, of ${fmt(planned * 60)} planned` : ''}. Click to ${timer.pausedAt ? 'resume' : 'pause'}.`)}>
-              {fmt(elapsed)}
+            <button className={`p-timer small ${talkTime}`} onClick={toggleTimer} {...hint('Timer', timerText)}>
+              {timer.pausedAt ? <Icon name="pause" size={11} /> : null}{fmt(elapsed)}
             </button>
           )}
           <CaptureChip status={capture} small />
@@ -497,11 +526,12 @@ export function Prompter() {
           <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
           <button className="p-icon" {...iconHint('End Meeting Mode', 'Closes the teleprompter. Your script and place are saved.')} onClick={closeWindow}><Icon name="close" size={14} /></button>
         </div>
-        {(reminder || section.minutes) && (
-          <div className={`p-remind${overTime ? ' over' : ''}`} {...(reminder ? hint('Reminder', reminder) : {})}>
+        {(reminder || section.minutes || keeping) && (
+          <div className={`p-remind ${sectionTime}`} {...(reminder ? hint('Reminder', reminder) : {})}>
             {reminder && <><Icon name="alert" size={12} /><span className="p-remind-text">{reminder}</span></>}
             <span className="p-spacer" />
-            {section.minutes ? <span className="p-remind-time">{fmt(secElapsed)} / {section.minutes} min</span> : null}
+            {keeping && <span className={`p-keeping ${keeping.state}`} {...paceHint}>{keeping.text}</span>}
+            {section.minutes ? <span className="p-remind-time" {...hint('Planned time', sectionHint)}>{fmt(secElapsed)} / {section.minutes} min</span> : null}
           </div>
         )}
         {capNote && <div className="p-voice error"><Icon name="shield" size={13} /><span>{capNote}</span></div>}
@@ -586,8 +616,8 @@ export function Prompter() {
       <div className="p-head" data-tauri-drag-region={!pp.locked || undefined}>
         <span className="p-demo" data-tauri-drag-region={!pp.locked || undefined} {...hint(demo.name)}>{demo.name}</span>
         {pp.showTimer && (
-          <button className={`p-timer${timer.pausedAt ? ' paused' : ''}`} onClick={toggleTimer} {...hint('Timer', `Time since you started${planned ? `, of ${fmt(planned * 60)} planned` : ''}. Click to ${timer.pausedAt ? 'resume' : 'pause'}.`)}>
-            <Icon name={timer.pausedAt ? 'pause' : 'timer'} size={12} />{fmt(elapsed)}{planned ? <span className="p-planned">/ {fmt(planned * 60)}</span> : null}
+          <button className={`p-timer ${talkTime}`} onClick={toggleTimer} {...hint('Timer', timerText)}>
+            <Icon name={timer.pausedAt ? 'pause' : 'timer'} size={12} />{fmt(elapsed)}{plan.planned ? <span className="p-planned">/ {fmt(clock.limit)}</span> : null}
           </button>
         )}
         <CaptureChip status={capture} />
@@ -609,7 +639,8 @@ export function Prompter() {
           </button>
           <div className="p-badges">
             {!refSection && section.optional && <span className="p-badge">Optional</span>}
-            {!refSection && section.minutes ? <span className="p-badge">~{section.minutes} min</span> : null}
+            {!refSection && section.minutes ? <span className={`p-badge ${sectionTime}`} {...hint('Planned time', sectionHint)}>~{section.minutes} min</span> : null}
+            {!refSection && keeping && <span className={`p-badge p-keeping ${keeping.state}`} {...paceHint}>{keeping.text}</span>}
             {!refSection && isDone && <span className="p-badge done"><Icon name="check" size={11} />Done</span>}
             {refSection && <button className="p-badge back" onClick={() => setRefIdx(null)}>Back to {cur + 1}. {section.title}</button>}
           </div>
@@ -721,7 +752,7 @@ function VoiceStrip({ voice, show, nextKey, hasNext, pauseKey }: { voice: Return
         : voice.offScript
           ? <span className="p-heard">Off script. Holding your place until you return to it</span>
           : <span className="p-heard">{show ? (voice.heard.length ? voice.heard.join(' ') : 'Listening…') : 'Listening'}</span>}
-      {voice.wpm > 0 && <span className="p-pace" {...hint('Speaking pace', 'How fast you are going through the script, in words per minute.')}>{voice.wpm} wpm</span>}
+      {voice.wpm > 0 && <span className="p-pace" {...hint('Current pace', 'How fast you are going through the script just now, in words per minute.')}>{voice.wpm} wpm</span>}
     </div>
   );
 }

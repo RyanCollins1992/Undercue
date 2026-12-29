@@ -6,6 +6,7 @@ import { RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } 
 import { Follower } from '../lib/voice/align';
 import { VoiceEngine, type VoiceState } from '../lib/voice/engine';
 import { scriptBlocks } from '../lib/condense';
+import { PaceMeter, wordsBefore } from '../lib/readTime';
 
 interface Options {
   body: RefObject<HTMLDivElement | null>;
@@ -41,6 +42,11 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
   const condensed = useRef(false);
   const [offScript, setOffScript] = useState(false);
   const [wpm, setWpm] = useState(0);
+  /** pace over the whole talk so far, once there is a minute of speech */
+  const [talkPace, setTalkPace] = useState<number | null>(null);
+  const meter = useRef(new PaceMeter());
+  /** which word each recogniser token is in (it splits "follow-up" in two) */
+  const wordOf = useRef<number[]>([]);
   const moves = useRef<{ t: number; pos: number }[]>([]);
   const lineRef = useRef(readingLine); lineRef.current = readingLine;
   const micRef = useRef(micId); micRef.current = micId;
@@ -92,6 +98,7 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
       const now = performance.now();
       const m = [...moves.current.filter(x => now - x.t < 20000), { t: now, pos: u.position }];
       moves.current = m;
+      meter.current.add(now, wordOf.current[u.position] ?? 0); setTalkPace(meter.current.pace());
       const span = (now - m[0].t) / 1000;
       if (span >= 6) { const v = Math.round(((u.position - m[0].pos) / span) * 60); if (v > 0) setWpm(v); }
     }
@@ -126,6 +133,8 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
       while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (segs[mid].start <= offset) lo = mid; else hi = mid - 1; }
       return segs[lo];
     };
+    const wordAt = wordsBefore(text);
+    wordOf.current = f.tokens.map(t => wordAt(t.start));
     paraOf.current = f.tokens.map(t => find(t.start).para);
     ranges.current = f.tokens.map(t => {
       try {
@@ -136,7 +145,7 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
         return r;
       } catch { return document.createRange(); }
     });
-    if (!sameText) { setNearEnd(false); setHeard([]); setOffScript(false); }
+    if (!sameText) { meter.current.lift(); setNearEnd(false); setHeard([]); setOffScript(false); }
     if (stateRef.current === 'listening') {
       if (!sameText) engine.current?.setVocabulary(f.vocabulary());
       paint();
@@ -152,7 +161,7 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
         onLevel: l => setLevel(prev => (Math.abs(prev - l) > 0.05 ? l : prev)),
       });
     }
-    moves.current = []; setWpm(0);
+    moves.current = []; meter.current.lift(); setWpm(0);
     await engine.current.start(follower.current?.vocabulary() ?? [], micRef.current);
   }, [onWords, paint]);
 
@@ -161,17 +170,20 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
     setPausedState(p);
     // forget what was heard while paused (e.g. answering a question) so it cannot cause a jump
     if (!p && follower.current) follower.current.reset(follower.current.position);
-    setHeard([]); setOffScript(false); moves.current = [];
+    setHeard([]); setOffScript(false); moves.current = []; meter.current.lift();
   }, []);
   const stop = useCallback(() => { engine.current?.stop(); setNearEnd(false); pausedRef.current = false; setPausedState(false); }, []);
   const toggle = useCallback(() => (stateRef.current === 'listening' || stateRef.current === 'loading' ? stop() : start()), [start, stop]);
 
+  /** Measure the pace afresh, from another minute of speech. */
+  const resetPace = useCallback(() => { meter.current = new PaceMeter(); setTalkPace(null); }, []);
+
   /** Presenter moved to another section by hand: restart following from the top. */
-  const resetPosition = useCallback(() => { follower.current?.reset(); setNearEnd(false); setHeard([]); setOffScript(false); moves.current = []; paint(); }, [paint]);
+  const resetPosition = useCallback(() => { follower.current?.reset(); setNearEnd(false); setHeard([]); setOffScript(false); moves.current = []; meter.current.lift(); paint(); }, [paint]);
 
   useEffect(() => () => { engine.current?.dispose(); clearPaint(); }, []);
 
-  return { state, message, heard, level, nearEnd, paused, offScript, wpm, setPaused, start, stop, toggle, resetPosition };
+  return { state, message, heard, level, nearEnd, paused, offScript, wpm, talkPace, setPaused, start, stop, toggle, resetPosition, resetPace };
 }
 
 /** Short views: mark the line being read and the lines already said. */

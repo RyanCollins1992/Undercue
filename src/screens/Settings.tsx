@@ -4,6 +4,7 @@ import { DEFAULT_SHORTCUTS, DEFAULT_AI, type AiMode } from '../model';
 import { localProvider } from '../lib/ai/local';
 import { store } from '../lib/store';
 import { updatePrefs } from '../lib/prefs';
+import { PACE_RANGE } from '../lib/readTime';
 import { accelFromEvent, prettyAccel, reservedReason, SHORTCUT_LABELS } from '../lib/shortcuts';
 import { Modal } from '../components/Dialogs';
 import { Icon } from '../components/Icon';
@@ -34,6 +35,8 @@ export function SettingsModal({ prefs, onChange, onClose }: { prefs: Prefs; onCh
           <Slider label="Line spacing" value={pp.lineHeight} min={1.2} max={2.2} step={0.05} onChange={v => set(p => { p.prompter.lineHeight = v; })} />
           <Slider label="Background opacity" value={Math.round(pp.opacity * 100)} min={30} max={100} step={1} suffix="%" onChange={v => set(p => { p.prompter.opacity = v / 100; })} />
           <Slider label="Auto-scroll speed" value={pp.autoScrollSpeed} min={5} max={120} step={1} suffix=" px/s" onChange={v => set(p => { p.prompter.autoScrollSpeed = v; })} />
+          <Slider label="Speaking pace" value={pp.pace} min={PACE_RANGE.min} max={PACE_RANGE.max} step={5} suffix=" words/min" onChange={v => set(p => { p.prompter.pace = v; })} />
+          <p className="muted small">Used to estimate how long your scripts take to say. Voice following replaces it with your own pace once it has followed you for a minute.</p>
           <label className="check-row"><input type="checkbox" checked={pp.showTimer} onChange={e => { const on = e.target.checked; set(p => { p.prompter.showTimer = on; }); }} />Show elapsed-time timer</label>
         </section>
 

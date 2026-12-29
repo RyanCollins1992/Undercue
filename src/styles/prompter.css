@@ -29,7 +29,8 @@ body.prompter-body #root { height: 100%; padding: 6px; }
 .p-icon.done { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
 .p-icon:disabled { opacity: .3; cursor: default; }
 .p-timer { white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; border: 0; background: var(--hover); color: var(--text-2); font-size: 11.5px; font-variant-numeric: tabular-nums; font-weight: 600; }
-.p-timer.paused { color: var(--remind); }
+.p-timer.paused, .p-timer.soon, .p-badge.soon, .p-remind.soon .p-remind-time, .p-keeping.behind { color: var(--remind); }
+.p-timer.over, .p-badge.over { color: var(--danger); }
 .p-planned { color: var(--text-3); font-weight: 500; }
 .p-cap { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 650; cursor: help; }
 .p-cap.small { padding: 0 5px; }
@@ -180,6 +181,8 @@ body.prompter-body #root { height: 100%; padding: 6px; }
 .p-remind svg { flex: none; }
 .p-remind-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .p-remind-time { flex: none; font-variant-numeric: tabular-nums; color: var(--text-2); font-weight: 600; }
+.p-remind .p-keeping { flex: none; color: var(--text-2); font-weight: 600; }
+.p-remind .p-keeping.behind { color: var(--remind); }
 .p-remind.over .p-remind-time { color: var(--danger); }
 .p-body.meeting { position: relative; scroll-padding-top: var(--p-reading, 30%); }
 .p-body.meeting.align-center { text-align: center; }

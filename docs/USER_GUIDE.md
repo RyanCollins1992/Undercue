@@ -109,7 +109,7 @@ You see exactly what will be sent. Every suggested paragraph shows where it came
 Click **Start teleprompter** (or **Present** on the library card).
 
 **Expanded mode** shows:
-- the progress tracker (click any segment to jump), the section number and title (click for a jump list and *Restart from the beginning*), and the planned minutes;
+- the progress tracker (click any segment to jump), the section number and title (click for a jump list and *Restart from the beginning*), the planned minutes, and whether you are ahead or behind (see *Timing* below);
 - **Focus / Presenter / Full** modes:
   - *Focus*: only the speaking script.
   - *Presenter*: the script, plus Don't-forget reminders and Do actions.
@@ -118,6 +118,14 @@ Click **Start teleprompter** (or **Present** on the library card).
 - the header: timer (click to pause; shows planned total), privacy badge, display settings (text size, line spacing, background opacity, scroll speed), lock position, collapse, hide and close.
 
 **Compact mode** shows the section title, main speaking prompt, progress, Previous/Next, expand and hide.
+
+**Timing.**
+- **Before you present,** the editor shows about how long each section and the whole run-through take to say. The estimate comes from the number of words and your **speaking pace** in Settings (140 words a minute to begin with). Action cues aren't counted, and time for clicking, questions or pauses isn't added.
+- **Your own pace:** once voice following has followed you for a minute, it replaces that number with your measured pace, if the two are clearly different. If you change the number while presenting, Undercue measures for another minute first. Only the number is saved, on this computer. An open teleprompter keeps the pace it started with, so its plan doesn't shift while you talk.
+- **While you present,** a script with planned minutes on at least one section shows **On time**, **2 min ahead** or **1 min behind**. A section without planned minutes counts as its estimated time. Undercue compares the timer with the section you are in, not your exact line, and says nothing about differences under half a minute.
+- **Starting part-way:** if the teleprompter opens at your saved place, the plan runs from that section. If you go to an earlier section in the first minute, or stay in one for more than a minute, the plan starts from there instead. A shorter look back keeps your start, and shows no comparison until you return to it. **Restart from the beginning** starts everything again, so use it when you begin if you opened the teleprompter early.
+- **When time is short,** the planned time changes colour for the last fifth of the section or talk (at least 15 seconds, at most 2 minutes), then turns red when it has run out. There is no sound.
+- Pausing the timer pauses all of this. Turning off the timer hides ahead or behind. Compact mode doesn't show timing.
 
 **Pause and resume.** One control pauses whichever is moving the text:
 - **Ctrl + Alt + P** (or Space when the teleprompter has focus) pauses and resumes. With auto-scroll on, it holds the text still. With voice following on, Undercue keeps listening but stops following, which is useful while you answer a question. Anything said while paused is ignored when you resume, so it can't make the text jump.

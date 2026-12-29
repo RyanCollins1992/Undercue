@@ -10,6 +10,10 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 - **Actions, key talking points, reminders, transition**: a section's other four fields. A transition is how you move into the next section.
 - **Action cue** (`<h3>` in the saved text; the editor calls it **▸ Cue**): a line inside the speaking script for something to do, not say. Voice following skips it.
 - **Run-through**: the sections you present in order, so every kind except Reference.
+- **Planned minutes** (`section.minutes`): how long you mean to spend on a section.
+- **Speaking pace** (`prompter.pace`): words a minute, used for time estimates. You set it, or voice following measures it.
+- **Reading time**: an estimate of how long a section takes to say, from its words and your speaking pace. Action cues aren't counted.
+- **Ahead or behind** (`talkClock`): the timer compared with the planned minutes of the sections so far. It uses reading time for sections with no plan.
 - **Reference section**: notes kept to hand, such as a cheat sheet. Opening one doesn't change your place.
 - **Review flag** (`ReviewFlag`): a note from importing a file about something to check.
 - **Source file** (`SourceKind`): the PDF, Word, PowerPoint, text or Markdown file a script was made from. Undercue keeps an exact copy, and **Rebuild script from file** starts again from it.
