@@ -28,6 +28,17 @@ export async function setPrompterShortcuts(keys: string[]): Promise<string[]> {
   return invoke<string[]>('set_prompter_shortcuts', { keys });
 }
 
+/** Takes the keyboard for typing, just after a hotkey. False if Windows refused. */
+export async function borrowKeyboard(): Promise<boolean> {
+  if (!isTauri()) return true;
+  return invoke<boolean>('borrow_keyboard');
+}
+
+/** Gives the keyboard back to the app that had it. Does nothing if it wasn't borrowed. */
+export async function returnKeyboard(): Promise<void> {
+  if (isTauri()) await invoke('return_keyboard');
+}
+
 /** One of the teleprompter's own hotkeys was pressed. */
 export function onPrompterShortcut(fn: (keys: string) => void): () => void {
   if (!isTauri()) return () => {};

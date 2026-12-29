@@ -106,7 +106,7 @@ class Page {
 }
 
 /** How Windows numbers a hotkey: Ctrl+Alt, then the key's place in the hotkey library's list. */
-export const HOTKEY = { 'Control+Alt+H': 589850, 'Control+Alt+T': 589862, 'Control+Alt+PageDown': 589901 };
+export const HOTKEY = { 'Control+Alt+H': 589850, 'Control+Alt+T': 589862, 'Control+Alt+Q': 589859, 'Control+Alt+P': 589858, 'Control+Alt+PageDown': 589901 };
 const TELEPROMPTER = 'Undercue Teleprompter';
 
 export class App {

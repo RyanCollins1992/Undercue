@@ -15,6 +15,7 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 - **Reading time**: an estimate of how long a section takes to say, from its words and your speaking pace. Action cues aren't counted.
 - **Ahead or behind** (`talkClock`): the timer compared with the planned minutes of the sections so far. It uses reading time for sections with no plan.
 - **Reference section**: notes kept to hand, such as a cheat sheet. Opening one doesn't change your place.
+- **Quick answers** (`quickAnswers`, Ctrl+Alt+Q by default): searching your Reference sections while you present. It matches the start of words you wrote, and uses no AI.
 - **Review flag** (`ReviewFlag`): a note from importing a file about something to check.
 - **Source file** (`SourceKind`): the PDF, Word, PowerPoint, text or Markdown file a script was made from. Undercue keeps an exact copy, and **Rebuild script from file** starts again from it.
 - **Previous versions** (`versions.rs`): up to ten earlier copies of a script, kept while you edit. Restoring one brings back its sections and notes, not its name or source file.
@@ -40,6 +41,7 @@ Words with a special meaning in Undercue. Names in `code` are what the code uses
 - **Page hotkeys**: the teleprompter's other hotkeys, such as next section. Native code registers them only while it is open.
 - **Capture protection** (`captureExclusion`): asking Windows to leave the teleprompter, and only the teleprompter, out of screen captures. In one real call on Discord, other people couldn't see it. Teams, Zoom, Google Meet and Webex are **not yet tested**, and it is never guaranteed.
 - **Protected** (`excluded`): Windows accepted that request. It doesn't prove that other people can't see the window.
+- **Borrowing the keyboard** (`borrow_keyboard`): the quick answers hotkey moves typing to the teleprompter until you choose a line or press Esc. Then it goes back to the app you were using.
 
 ## Voice and AI
 

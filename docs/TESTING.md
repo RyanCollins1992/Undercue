@@ -114,6 +114,12 @@ Before the fix, the tick boxes tried in Settings kept their old value. Afterward
 - **Real app on Windows 11:** an edit kept the version before it; restoring removed the edit; restoring again brought it back; and a deleted section and a rebuilt script came back. With the versions folder blocked, rebuilding changed nothing and deleting asked again. All passed.
 - Not tested in the real app: ten minutes of editing, more than ten versions, and a full disk. Rust tests cover the first two with a made-up clock.
 
+## Results from the quick answers test
+
+- **Real app on Windows 11:** opening with the hotkey, searching, showing the chosen line and returning to the same scroll position; the arrow keys and Esc; lines with a line break or the same words; Meeting Mode, compact and expanded; hiding, moving section, restarting and changing the size or script view with an answer open; auto-scroll waiting; and the keyboard being refused when no hotkey was pressed. All passed.
+- **The page's side of the keyboard:** it asks once per search, gives it back when the search closes in any way tried, doesn't ask when there is nothing to search, and says so when it is refused. The replies were made up by the test.
+- The tests send Undercue a made-up hotkey message instead of pressing real keys. Not tested: the keyboard moving from a real meeting app to Undercue and back, and voice following waiting while an answer is open and carrying on afterwards.
+
 ## Results from the network test
 
 A listener on the same PC recorded whether anything arrived from the real app (WebView2 159.0.4402.78), started with its own empty data folder. Each window tried: fetch, image, beacon, WebSocket, prefetch and preconnect, WebRTC over UDP and over TCP, link ping, `window.open`, a new-tab link, moving a blank window, a form, a download link, and moving the page itself. The main window also tried to create a window at a web address. The finished build was tested three times, with the listener at `localhost`, `127.0.0.1` and `[::1]`.
@@ -181,6 +187,7 @@ These need a real Windows 10 or 11 PC, and some need a meeting app or a second d
 | Transparency, rounded window, dragging, resize grip, lock | Use the header and corner grip, and the lock button |
 | Multiple monitors and different scaling (e.g. 100% + 150%) | Move the window to the second screen, close it, reopen it. It should return there. Unplug the monitor and reopen. It should come back on screen |
 | Global hotkeys while Teams has focus | Ctrl+Alt+PgDn / PgUp / H with Teams focused |
+| Quick answers and the keyboard | With Teams or Notepad in front and a script with a Reference section open, press Ctrl+Alt+Q and type: the words appear in the search box. Press Enter, then type again: the words go to the first app. Repeat with Esc, and by closing the teleprompter while the search is open |
 | Hotkey conflicts with company tools | A warning appears in the teleprompter's Display panel if a hotkey is taken |
 | Real Word documents | Import a `.docx` downloaded from Google Docs, and one saved by Word, through the app window. Compare the sections, lists and tables with the original |
 | Real PowerPoint presentations | Import a `.pptx` with speaker notes, downloaded from Google Slides or saved by PowerPoint, through the app window. Compare it slide by slide |

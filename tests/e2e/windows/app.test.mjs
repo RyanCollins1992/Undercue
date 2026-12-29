@@ -282,6 +282,249 @@ describe('merging sections', () => {
   });
 });
 
+describe('quick answers', () => {
+  let app, prompter;
+  const lines = Array.from({ length: 40 }, (_, i) => `<p>Line ${i + 1} of the talk goes here.</p>`).join('');
+  const questions = Array.from({ length: 20 }, (_, i) => `<h2>Question number ${i + 1}?</h2><p>Reply ${i + 1}.</p>`).join('');
+  const talk = { ...toast, id: 'answers-1', name: 'Talk with answers', sections: [
+    { ...toast.sections[0], id: 'a1', title: 'First', script: lines, reminders: '<p>Smile</p><p>Breathe</p><p>Slow down</p>' },
+    { ...toast.sections[0], id: 'a2', title: 'Second', script: '<p>The second part.</p>' },
+    { ...toast.sections[0], id: 'a3', title: 'Questions', kind: 'reference', script: '<h2>Is the tent included?</h2><p>Yes, of course.</p>' + questions + '<h2>Is the stove included?</h2><p>Yes, of course.</p><p>Small kettle<br>or large kettle.</p><h2>Does it need the internet?</h2><p>No, it works offline.</p>' },
+  ] };
+  before(async () => { app = await App.start({ scripts: [talk] }); prompter = await app.present('Meeting mode', 'Line 1 of the talk'); });
+  after(() => app?.stop());
+  const has = css => prompter.run(c => !!document.querySelector(c), css);
+  const top = () => prompter.run(() => Math.round(document.querySelector('.p-body').scrollTop));
+  const key = async k => { for (const type of ['keyDown', 'keyUp']) await prompter.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: { Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38 }[k] }); };
+  const type = async text => { await until('the search box', () => prompter.run(() => document.activeElement?.className === 'p-search')); await prompter.send('Input.insertText', { text }); };
+
+  it('opens with the hotkey, finds the line and shows it, then goes back to the same place', async () => {
+    await prompter.run(() => { document.querySelector('.p-body').scrollTop = 300; });
+    assert.equal(await top(), 300);
+    await app.press('Control+Alt+Q');
+    await type('internet');
+    await until('one result', () => prompter.run(() => document.querySelectorAll('[role=option]').length === 1));
+    await key('Enter');
+    await until('the answer', async () => /No, it works offline/.test(await prompter.text()));
+    assert.ok(!(await has('.p-search')));
+    // the question is on screen, not somewhere below
+    assert.ok(await prompter.run(() => { const b = document.querySelector('.p-body').getBoundingClientRect(), l = document.querySelector('.answer-line').getBoundingClientRect(); return l.top >= b.top && l.bottom <= b.bottom; }));
+    await app.press('Control+Alt+Q');
+    await until('the script', async () => /Line 1 of the talk/.test(await prompter.text()));
+    assert.equal(await top(), 300);
+    assert.equal(app.saved().sessions?.['answers-1']?.current ?? 0, 0);
+  });
+
+  it('moves with the arrow keys, and Esc closes it', async () => {
+    await app.press('Control+Alt+Q');
+    await type('question');
+    await key('ArrowDown'); await key('ArrowDown'); await key('ArrowUp');
+    await until('the second result', () => prompter.run(() => document.querySelector('[role=option][aria-selected=true]')?.id === 'answer-1'));
+    await key('Escape');
+    await until('it to close', async () => !(await has('.p-search')));
+    assert.match(await prompter.text(), /Line 1 of the talk/);
+  });
+
+  it('works in both sizes of the normal teleprompter', async () => {
+    prompter = await app.present('Present', 'Line 1 of the talk');
+    for (const change of ['Collapse', 'Expand']) {
+      await prompter.click(change);
+      await new Promise(r => setTimeout(r, 1000)); // the window's size is saved half a second after it changes
+      await prompter.click('Quick answers');
+      await type('offline');
+      await key('Enter');
+      await until('the answer', async () => /it works offline/.test(await prompter.text()));
+      await app.press('Control+Alt+Q');
+      await until('the script', async () => /Line 1 of the talk/.test(await prompter.text()));
+    }
+  });
+
+  it('brings nothing up while the teleprompter is hidden', async () => {
+    await app.press('Control+Alt+H');
+    await until('it to hide', async () => !(await app.look()).visible);
+    await app.press('Control+Alt+Q');
+    await new Promise(r => setTimeout(r, 500));
+    assert.ok(!(await app.look()).visible);
+    assert.ok(!(await has('.p-search')));
+    await app.press('Control+Alt+H');
+    await until('the script', async () => (await app.look()).visible && /Line 1 of the talk/.test(await prompter.text()));
+    assert.ok(!(await has('.p-search')));
+  });
+
+  // From here on the page's requests for the keyboard are answered in the page, and counted.
+  const answerBorrow = reply => prompter.run(r => {
+    window.calls = []; window.reply = r;
+    if (window.plainFetch) return;
+    window.plainFetch = window.fetch;
+    window.fetch = (url, options) => {
+      const command = String(url).split('/').pop();
+      if (!['borrow_keyboard', 'return_keyboard'].includes(command)) return window.plainFetch(url, options);
+      window.calls.push(command);
+      return Promise.resolve(new Response(JSON.stringify(command === 'borrow_keyboard' ? window.reply : null), { headers: { 'Tauri-Response': 'ok', 'content-type': 'application/json' } }));
+    };
+  }, reply);
+  const calls = () => prompter.run(() => window.calls.splice(0).join());
+  const search = async (words, moves = 0) => { await app.press('Control+Alt+Q'); await type(words); for (; moves > 0; moves--) await key('ArrowDown'); };
+  const closed = () => until('the search to close', async () => !(await has('.p-search')));
+  const marked = () => prompter.run(() => { const l = document.querySelector('.answer-line'), b = document.querySelector('.p-body').getBoundingClientRect(), r = l?.getBoundingClientRect(); return l && r.top >= b.top && r.top < b.bottom ? `${l.textContent}|${l.previousElementSibling?.textContent}` : null; });
+  const toScript = async () => { await app.press('Control+Alt+Q'); await until('the script', async () => !(await has('.p-answer-back, .p-badge.back'))); };
+
+  it('borrows the keyboard once, and gives it back however the search closes', async () => {
+    await answerBorrow(true);
+    await search('internet');
+    assert.equal(await calls(), 'borrow_keyboard');
+    await key('Enter'); await closed();
+    assert.equal(await calls(), 'return_keyboard');
+    await toScript();
+    assert.equal(await calls(), '');
+    await search('internet'); await key('Escape'); await closed();
+    assert.equal(await calls(), 'borrow_keyboard,return_keyboard');
+    await search('internet'); await app.press('Control+Alt+Q'); await closed();
+    assert.equal(await calls(), 'borrow_keyboard,return_keyboard');
+    await search('internet'); await app.press('Control+Alt+H'); await until('it to hide', async () => !(await app.look()).visible);
+    assert.equal(await calls(), 'borrow_keyboard,return_keyboard');
+    await app.press('Control+Alt+H'); await until('it to show', async () => (await app.look()).visible);
+  });
+
+  it('keeps a held Enter to itself, so it cannot reach the meeting app', async () => {
+    await search('internet'); await calls();
+    const enter = type => prompter.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await enter('keyDown'); await enter('keyDown');
+    assert.equal(await calls(), '');
+    await enter('keyUp'); await closed();
+    assert.equal(await calls(), 'return_keyboard');
+    await toScript();
+  });
+
+  it('says to click the box when Windows keeps the keyboard elsewhere', async () => {
+    await answerBorrow(false);
+    const focused = yes => prompter.run(y => { document.hasFocus = () => y; }, yes);
+    await focused(true); // the teleprompter was already in front
+    await app.press('Control+Alt+Q');
+    await until('the search box', () => has('.p-search'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.doesNotMatch(await prompter.text(), /Click the box/);
+    await key('Escape'); await closed();
+    await focused(false);
+    await app.press('Control+Alt+Q');
+    await until('the message', async () => /Click the box/.test(await prompter.text()));
+    await type('internet'); // typing shows that the box has the keyboard after all
+    await until('the message to go', async () => !/Click the box/.test(await prompter.text()));
+    await key('Escape'); await closed();
+    await answerBorrow(true);
+    await app.press('Control+Alt+Q');
+    await until('the search box', () => has('.p-search'));
+    await new Promise(r => setTimeout(r, 300));
+    assert.doesNotMatch(await prompter.text(), /Click the box/);
+    await key('Escape'); await closed();
+    await prompter.run(() => { delete document.hasFocus; });
+  });
+
+  it('opens the chosen line, also when it has a line break or the same words as another', async () => {
+    await search('kettle'); await key('Enter');
+    await until('the line with a break', async () => (await marked())?.startsWith('Small kettle'));
+    await toScript();
+    await search('course'); await key('Enter');
+    await until('the first one', async () => (await marked()) === 'Yes, of course.|Is the tent included?');
+    await toScript();
+    await search('course', 1); await key('Enter');
+    await until('the second one', async () => (await marked()) === 'Yes, of course.|Is the stove included?');
+  });
+
+  it('keeps showing the line after hiding, changing size, or choosing it again', async () => {
+    const second = async () => (await marked()) === 'Yes, of course.|Is the stove included?';
+    await app.press('Control+Alt+H'); await until('it to hide', async () => !(await app.look()).visible);
+    await app.press('Control+Alt+H'); await until('the line after hiding', second);
+    await prompter.click('Collapse'); await until('the line in compact', second);
+    await new Promise(r => setTimeout(r, 1000));
+    await prompter.click('Expand'); await until('the line in expanded', second);
+    await prompter.run(() => { document.querySelector('.p-body').scrollTop = 0; });
+    await prompter.click('Quick answers'); await type('course'); await key('ArrowDown'); await key('Enter');
+    await until('the line again', second);
+    await toScript();
+  });
+
+  it('holds auto-scroll while an answer is open', async () => {
+    await search('tent'); await key('Enter'); await until('the answer', marked);
+    assert.ok(await prompter.run(() => { const b = document.querySelector('.p-body'); return b.scrollTop + b.clientHeight < b.scrollHeight - 200; })); // there is room to scroll
+    await app.press('Control+Alt+P');
+    await until('the reason', async () => /Paused while an answer is open/.test(await prompter.text()));
+    const at = await top();
+    await new Promise(r => setTimeout(r, 1000));
+    assert.equal(await top(), at);
+    await prompter.click('Stop auto-scroll');
+    await toScript();
+  });
+
+  it('goes back to the same line when the size or script view changed meanwhile', async () => {
+    const firstLine = () => prompter.run(() => { const top = document.querySelector('.p-body').getBoundingClientRect().top; return [...document.querySelectorAll('.sv-script p, .sv-condensed li')].find(n => n.getBoundingClientRect().bottom > top + 1)?.textContent.match(/Line \d+/)?.[0]; });
+    const readLine20 = () => prompter.run(() => { const b = document.querySelector('.p-body'), p = [...document.querySelectorAll('.sv-script p')][19]; b.scrollTop += p.getBoundingClientRect().top - b.getBoundingClientRect().top; });
+    const answer = async () => { await search('internet'); await key('Enter'); await until('the answer', marked); };
+    await prompter.click('Presenter');
+    await until('the reminders', async () => /Breathe/.test(await prompter.text()));
+    await readLine20(); assert.equal(await firstLine(), 'Line 20');
+    await answer();
+    await prompter.click('Collapse'); await new Promise(r => setTimeout(r, 1000));
+    await toScript(); assert.equal(await firstLine(), 'Line 20');
+    await answer();
+    await prompter.click('Expand'); await new Promise(r => setTimeout(r, 1000));
+    await toScript(); assert.equal(await firstLine(), 'Line 20');
+    await answer();
+    await prompter.click('Smart prompts');
+    await toScript(); assert.equal(await firstLine(), 'Line 20');
+    await answer();
+    await prompter.click('Full script');
+    await toScript(); assert.equal(await firstLine(), 'Line 20');
+    await prompter.click('Focus');
+  });
+
+  it('leaves the answer for the next section, for going back, and for the start of a restarted talk', async () => {
+    const heading = () => prompter.run(() => document.querySelector('.p-body').innerText.trim().slice(0, 16));
+    const answer = async () => { await search('internet'); await key('Enter'); await until('the answer', marked); };
+    await answer();
+    await app.press('Control+Alt+PageDown');
+    await until('the second section', async () => (await heading()).startsWith('The second part'));
+    await answer();
+    await prompter.click('Go back');
+    await until('the first section', async () => (await heading()).startsWith('Line 1 of'));
+    await prompter.run(() => { document.querySelector('.p-body').scrollTop = 300; });
+    await answer();
+    await prompter.run(() => document.querySelector('.p-jump').click());
+    await prompter.click('Restart from the beginning…');
+    await prompter.click('Restart');
+    await until('the script', async () => (await heading()).startsWith('Line 1 of'));
+    assert.equal(await top(), 0);
+  });
+
+  it('does not reload the page from the search box', async () => {
+    await search('internet');
+    assert.ok(await prompter.run(() => !document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }))));
+    await key('Escape'); await closed();
+  });
+
+  it('refuses the keyboard when no hotkey was just pressed', async () => {
+    await new Promise(r => setTimeout(r, 2100));
+    await prompter.run(() => { window.fetch = window.plainFetch; });
+    assert.equal(await prompter.invoke('borrow_keyboard'), false);
+    assert.deepEqual([...app.main.errors, ...prompter.errors], []);
+  });
+});
+
+describe('quick answers with nothing to search', () => {
+  let app;
+  before(async () => { app = await App.start({ scripts: [toast] }); });
+  after(() => app?.stop());
+
+  it('says so, and leaves the keyboard alone', async () => {
+    const prompter = await app.present('Meeting mode', 'Hello there friends');
+    await prompter.run(() => { window.calls = []; const plain = window.fetch; window.fetch = (u, o) => { window.calls.push(String(u).split('/').pop()); return plain(u, o); }; });
+    await app.press('Control+Alt+Q');
+    await until('the note', async () => /no Reference sections/.test(await prompter.text()));
+    assert.ok(!(await prompter.run(() => window.calls)).includes('borrow_keyboard'));
+    assert.deepEqual([...app.main.errors, ...prompter.errors], []);
+  });
+});
+
 describe('reading time', () => {
   let app, prompter;
   const say = n => `<p>${Array(n).fill('word').join(' ')}</p>`;

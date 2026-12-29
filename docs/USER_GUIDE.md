@@ -26,7 +26,7 @@ Each script keeps its own sections. The original file is stored separately and i
 | "Watch out for", "Remember", "Make sure" … | Important reminders |
 | Sentences starting with Click, Open, Type, Navigate… | Actions |
 | "Next, let's…" / "Moving on…" | Transition |
-| Cheat sheets, tough questions, checklists, "At a glance", troubleshooting | **Reference** sections. They are kept out of the run-through and open from the teleprompter's 📖 menu |
+| Cheat sheets, tough questions, checklists, "At a glance", troubleshooting | **Reference** sections. They are kept out of the run-through. Search and open them while presenting with the teleprompter's 📖 button (*Quick answers* below) |
 | Images, figures, tables | A note to check the page, plus "Refer to Figure N" reminders |
 | TBC / TBD / TODO | A review flag |
 
@@ -138,6 +138,16 @@ Click **Start teleprompter** (or **Present** on the library card).
 - **Pause when I stop talking** (off by default, Display panel): auto-scroll moves only while you are speaking and waits when you stop. It uses microphone volume only (no speech recognition) and adapts to background noise such as fans.
 - Scrolling by hand always wins. Auto-scroll eases in and out instead of jerking, and a strip above the footer always says why it's paused, with quick − / + speed buttons.
 
+**Quick answers.** When someone asks a question, find your prepared reply in the script's Reference sections:
+1. Press **Ctrl + Alt + Q** and type the start of a word or two from the question. With nothing typed, all your Reference sections are listed.
+2. Choose a line with ↑ ↓ and **Enter**, or click it. That section opens at the line you chose. **Esc** closes the search.
+3. Press **Ctrl + Alt + Q** again, or click **Back to…**, to return to the same place in your script.
+
+- **Your keyboard:** while the search is open after the hotkey, what you type goes to Undercue, so Space won't unmute you in Teams. When you choose a line or press Esc, the keyboard goes back to the app you were using. If Windows doesn't allow the switch, the search says so: click the box to type, and click your meeting app afterwards.
+- **With the mouse:** the 📖 button opens the same search. As with any click on the teleprompter, click your meeting app before typing there again.
+- Auto-scroll and voice following wait while an answer is open. It works in Meeting Mode, compact and expanded, but does nothing while the teleprompter is hidden.
+- The search matches your own words. It doesn't use AI and won't find words that mean the same thing.
+
 **Voice following (optional).** Click the microphone button to have Undercue follow your place as you speak. Said words fade, the next words are highlighted and the line stays in view. At the end of a section the Next button glows. See [VOICE.md](VOICE.md).
 
 Undercue never moves to another section by itself. Pressing **Next** marks the current section complete. Your place is remembered if you close the teleprompter or the app.
@@ -154,6 +164,7 @@ These work even while Teams or your browser has focus. Change them in **Settings
 | Previous section | Ctrl + Alt + PgUp |
 | **Panic** hide / show teleprompter | Ctrl + Alt + H |
 | Full script / smart prompts / keywords | Ctrl + Alt + M |
+| Quick answers: search / back to script | Ctrl + Alt + Q |
 | Click-through on / off | Ctrl + Alt + T |
 | Expand / collapse | Ctrl + Alt + X |
 | Text size + / − | Ctrl + Alt + = / Ctrl + Alt + − |
@@ -167,7 +178,7 @@ The tray icon starts in the hidden icons (the **^** arrow next to the clock), be
 
 For online meetings, use **Meeting mode** (see [MEETING_MODE.md](MEETING_MODE.md)).
 
-These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts. They also avoid Ctrl+Alt+vowels, which type á é í ó ú on UK and Irish keyboards, and Ctrl+Alt+arrows, which rotate the screen on some Intel graphics drivers. When the teleprompter itself has focus, ← → ↑ ↓, PgUp/PgDn and + / − also work.
+These defaults avoid Teams' Ctrl+Shift shortcuts and Windows' Win-key shortcuts. They also avoid Ctrl+Alt+vowels, which type á é í ó ú on UK and Irish keyboards, and Ctrl+Alt+arrows, which rotate the screen on some Intel graphics drivers. On a German keyboard, Ctrl+Alt+Q is also how you type @, so choose another shortcut for quick answers in Settings. When the teleprompter itself has focus, ← → ↑ ↓, PgUp/PgDn and + / − also work.
 
 **What does this button do?** Rest the mouse on an icon button for a moment, or move to it with **Tab**, to see its name, what it does and its shortcut if it has one. A hint goes away by itself after 10 seconds. Hints don't appear while click-through is on, because the mouse goes to the app behind.
 

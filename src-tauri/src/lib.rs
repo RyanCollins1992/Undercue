@@ -78,6 +78,8 @@ pub fn run() {
             safety::prompter_visibility,
             safety::set_click_through,
             safety::safety_state,
+            safety::borrow_keyboard,
+            safety::return_keyboard,
             ai::ai_models,
             ai::ai_chat,
             ai::ai_log,
@@ -151,7 +153,7 @@ mod tests {
 
     /// Every command, and which windows may call it. The teleprompter can read
     /// a script but never change, delete or list them, and never reaches the AI.
-    const ACCESS: [(&str, bool, bool); 24] = [
+    const ACCESS: [(&str, bool, bool); 26] = [
         // command, main window, teleprompter
         ("list_demos", true, false),
         ("load_demo", true, true),
@@ -173,6 +175,8 @@ mod tests {
         ("prompter_visibility", true, true),
         ("set_click_through", true, true),
         ("safety_state", true, true),
+        ("borrow_keyboard", false, true),
+        ("return_keyboard", false, true),
         ("ai_models", true, false),
         ("ai_chat", true, false),
         ("ai_log", true, false),

@@ -43,12 +43,12 @@ Dotted lines are the ways your words can leave the computer.
 ## The parts
 
 - **Main window** (`src/App.tsx`, `src/screens/`): manages scripts and settings. It also makes scripts from PDFs, with text recognition for scanned pages (`src/lib/importer.ts`, `src/lib/pdf/`), from Word documents and PowerPoint presentations (`src/lib/office/`), and from text and Markdown files (`src/lib/text/`), and runs the AI assistant (`src/lib/ai/`).
-- **Teleprompter window** (`src/prompter/`): shows a script, saves your place, and compares the timer with your planned minutes (`src/lib/readTime.ts`). Speech recognition runs here (`src/lib/voice/`), from files built into the app.
+- **Teleprompter window** (`src/prompter/`): shows a script, saves your place, compares the timer with your planned minutes (`src/lib/readTime.ts`), and searches your Reference sections (`src/lib/answers.ts`). Speech recognition runs here (`src/lib/voice/`), from files built into the app.
 - **Native code** (`src-tauri/src/`): the only part that touches script files, hotkeys or the AI connection.
   - `lib.rs`: start-up, one copy at a time, quitting, and web permissions (only the teleprompter may use the microphone)
   - `storage.rs`: scripts, the original files and settings
   - `versions.rs`: earlier versions of each script
-  - `safety.rs`: hotkeys, hiding, click-through and staying on top
+  - `safety.rs`: hotkeys, hiding, click-through, staying on top, and lending the keyboard to quick answers
   - `capture.rs`: capture protection
   - `tray.rs`: the icon next to the clock
   - `ai.rs` and `local_model.rs`: the AI connection

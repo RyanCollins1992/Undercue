@@ -109,6 +109,11 @@ body.prompter-body #root { height: 100%; padding: 6px; }
 .p-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 13px; color: var(--text); }
 .p-row:hover { background: var(--hover); }
 .p-row.cur { background: var(--accent-soft); }
+.p-search { width: 100%; height: 32px; margin: 2px 0 6px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: 8px; background: var(--bg-2); color: var(--text); font: inherit; font-size: 14px; }
+.p-answer { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+.p-answer-from { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-answer-back { flex: none; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 3px 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; text-align: left; }
+.answer-line { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 4px var(--accent-soft); }
 .p-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-row-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: var(--active); color: var(--text-2); }
 .p-row-dot.cur { background: var(--accent-strong); color: #fff; }
@@ -190,7 +195,7 @@ body.prompter-body #root { height: 100%; padding: 6px; }
 .p-body.meeting.align-center .sv-condensed li::before { display: none; }
 /* reading line: where the line you are reading is kept while voice following */
 .is-meeting .p-body.meeting { background-image: linear-gradient(to bottom, transparent calc(var(--p-reading, 30%) - 1px), color-mix(in srgb, var(--accent) 22%, transparent) calc(var(--p-reading, 30%) - 1px), color-mix(in srgb, var(--accent) 22%, transparent) var(--p-reading, 30%), transparent var(--p-reading, 30%)); background-attachment: scroll; background-repeat: no-repeat; }
-.is-meeting .p-panel { top: 40px; max-height: calc(100% - 48px); }
+.is-compact .p-panel { top: 40px; max-height: calc(100% - 48px); }
 .p-ctl select { flex: 1; min-width: 0; height: 28px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--border-2); background: var(--panel); color: var(--text); font-size: 12.5px; }
 .p-check.disabled { opacity: .5; }
 .p-detail { font-family: var(--mono, monospace); font-size: 10.5px; }
