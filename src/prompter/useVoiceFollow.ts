@@ -18,6 +18,8 @@ interface Options {
   readingLine?: number;
   /** microphone deviceId (undefined = system default) */
   micId?: string;
+  /** an answer is on screen: keep listening, but don't move the text */
+  hold?: boolean;
 }
 
 type HighlightRegistry = Map<string, unknown>;
@@ -25,7 +27,7 @@ const highlights = (): HighlightRegistry | null =>
   (typeof CSS !== 'undefined' && 'highlights' in CSS ? (CSS as unknown as { highlights: HighlightRegistry }).highlights : null);
 const HighlightCtor = (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
 
-export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3, micId }: Options) {
+export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3, micId, hold = false }: Options) {
   const [state, setState] = useState<VoiceState>('off');
   const [message, setMessage] = useState<string | undefined>();
   const [heard, setHeard] = useState<string[]>([]);
@@ -49,11 +51,13 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
   const wordOf = useRef<number[]>([]);
   const moves = useRef<{ t: number; pos: number }[]>([]);
   const lineRef = useRef(readingLine); lineRef.current = readingLine;
+  const holdRef = useRef(hold); holdRef.current = hold;
   const micRef = useRef(micId); micRef.current = micId;
   const stateRef = useRef(state); stateRef.current = state;
 
   const paint = useCallback(() => {
     const f = follower.current, reg = highlights();
+    if (holdRef.current) { clearPaint(); return; }
     if (!f || !reg || !HighlightCtor) return;
     const pos = f.position, rs = ranges.current;
     // one continuous range each, so punctuation between words is included
@@ -88,7 +92,7 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
 
   const onWords = useCallback((partial: boolean, text: string) => {
     const f = follower.current;
-    if (!f || pausedRef.current) return; // paused: keep listening but do not follow
+    if (!f || pausedRef.current || holdRef.current) return; // keep listening but do not follow
     const u = partial ? f.partialResult(text) : f.finalResult(text);
     setHeard(f.heard());
     setOffScript(f.offScript());
@@ -178,12 +182,15 @@ export function useVoiceFollow({ body, layoutKey, manualUntil, readingLine = 0.3
   /** Measure the pace afresh, from another minute of speech. */
   const resetPace = useCallback(() => { meter.current = new PaceMeter(); setTalkPace(null); }, []);
 
-  /** Presenter moved to another section by hand: restart following from the top. */
-  const resetPosition = useCallback(() => { follower.current?.reset(); setNearEnd(false); setHeard([]); setOffScript(false); moves.current = []; meter.current.lift(); paint(); }, [paint]);
+  /** The word being read, to come back to later. */
+  const position = useCallback(() => follower.current?.position ?? -1, []);
+
+  /** Another text is shown: follow it from the top, or from an earlier `position()`. */
+  const resetPosition = useCallback((from = -1) => { const f = follower.current; f?.reset(Math.min(from, f.length - 1)); setNearEnd(false); setHeard([]); setOffScript(false); moves.current = []; meter.current.lift(); paint(); }, [paint]);
 
   useEffect(() => () => { engine.current?.dispose(); clearPaint(); }, []);
 
-  return { state, message, heard, level, nearEnd, paused, offScript, wpm, talkPace, setPaused, start, stop, toggle, resetPosition, resetPace };
+  return { state, message, heard, level, nearEnd, paused, offScript, wpm, talkPace, setPaused, start, stop, toggle, position, resetPosition, resetPace };
 }
 
 /** Short views: mark the line being read and the lines already said. */

@@ -22,6 +22,8 @@ const COMMANDS: &[&str] = &[
     "prompter_visibility",
     "set_click_through",
     "safety_state",
+    "borrow_keyboard",
+    "return_keyboard",
     "ai_models",
     "ai_chat",
     "ai_log",

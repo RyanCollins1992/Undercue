@@ -89,6 +89,7 @@ export interface Shortcuts {
   toggleVoice: string;
   togglePause: string;
   cycleDensity: string;
+  quickAnswers: string;
   clickThrough: string;
 }
 
@@ -168,6 +169,7 @@ export const DEFAULT_SHORTCUTS: Shortcuts = {
   toggleVoice: 'Control+Alt+V',
   togglePause: 'Control+Alt+P',
   cycleDensity: 'Control+Alt+M',
+  quickAnswers: 'Control+Alt+Q',
   clickThrough: 'Control+Alt+T',
 };
 

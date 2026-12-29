@@ -307,6 +307,7 @@ Order: cheap and safety-critical first. Each stage gets its own branch, created 
 See section 3. Each item gets its own branch, unit tests for any logic, and one manual check.
 - **I1 + I2 result** (`feat/read-time`): built with no new dependency or permission. Reading time shows in the editor. Ahead or behind, and the colour changes, show in Meeting Mode and the expanded teleprompter. Position within a section isn't used. Measuring pace from a real voice is still to be checked by hand.
 - **I4 result** (`feat/rolling-backups`): built with no new dependency. Because the editor saves whenever you stop typing for a moment, versions are spaced out in time instead of being the last ten saves. A script whose file and backup are both damaged or missing is now repaired from its latest version.
+- **I12 result** (`feat/quick-answers`): built with no new dependency. The hotkey (Ctrl+Alt+Q) borrows the keyboard, and choosing a line or pressing Esc gives it back. Golden rule 3 stays as written: this is the one case, it happens only when the presenter asks for it, and native code refuses it unless one of the teleprompter's hotkeys has just been pressed. Typing in a real meeting app before and after is still to be checked by hand.
 
 ### Stage 15 — Rehearsal mode with a private post-run report (L) · `feat/rehearsal-report`
 See section 3. No audio is ever stored. The report holds only aligned statistics in memory, and is saved only if the user clicks Save.

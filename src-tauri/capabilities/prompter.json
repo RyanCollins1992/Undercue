@@ -33,6 +33,8 @@
     "allow-prompter-visibility",
     "allow-set-click-through",
     "allow-safety-state",
+    "allow-borrow-keyboard",
+    "allow-return-keyboard",
     "allow-set-prompter-shortcuts"
   ]
 }

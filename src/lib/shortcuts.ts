@@ -13,6 +13,7 @@ export const SHORTCUT_LABELS: Record<keyof Shortcuts, string> = {
   toggleVoice: 'Voice following on / off',
   togglePause: 'Pause / resume scrolling',
   cycleDensity: 'Full script / prompts / keywords',
+  quickAnswers: 'Quick answers: search / back to script',
   clickThrough: 'Click-through on / off',
 };
 

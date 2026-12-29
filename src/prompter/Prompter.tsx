@@ -7,13 +7,16 @@ import { updatePrefs } from '../lib/prefs';
 import { isTauri } from '../lib/platform';
 import { hint, iconHint } from '../lib/hints';
 import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
-import { onBlank, onPrompterShortcut, onPrompterShortcutsFailed, onSafety, prompterVisibility, safetyState, setClickThrough, setPrompterShortcuts, type SafetyState } from '../lib/safety';
+import { borrowKeyboard, returnKeyboard, onBlank, onPrompterShortcut, onPrompterShortcutsFailed, onSafety, prompterVisibility, safetyState, setClickThrough, setPrompterShortcuts, type SafetyState } from '../lib/safety';
 import { listMics } from '../lib/voice/engine';
 import { isLost, type LostTrack } from '../lib/placement';
 import { paceToSave, planTalk, sayTime, startOf, talkClock, timeState, type TalkStart } from '../lib/readTime';
 import { Icon } from '../components/Icon';
 import { SectionView } from '../components/SectionView';
 import { useVoiceFollow } from './useVoiceFollow';
+import { Answers } from './Answers';
+import { scriptBlocks } from '../lib/condense';
+import { linesIn, type Answer } from '../lib/answers';
 import { SilenceMonitor } from '../lib/voice/silence';
 import {
   applyRect, bringBack, captureStatus, checkLost, onScreen, closeWindow, currentMonitorName, currentRect, isVisible, listMonitors, onMoveOrResize,
@@ -38,6 +41,14 @@ const MODES: { k: DisplayMode; label: string; tip: string }[] = [
   { k: 'presenter', label: 'Presenter', tip: 'Script, actions and reminders' },
   { k: 'full', label: 'Full', tip: 'Everything, including key points, what is coming up and the transition' },
 ];
+
+/** The script's paragraphs on screen, numbered the same way in every script view. */
+function paragraphs(body: HTMLElement): { para: number; el: Element }[] {
+  const short = [...body.querySelectorAll<HTMLElement>('.sv-condensed > li[data-para]')];
+  if (short.length) return short.map(el => ({ para: Number(el.dataset.para), el }));
+  const script = body.querySelector('.sv-script');
+  return script ? scriptBlocks(script).map((el, para) => ({ para, el })) : [];
+}
 
 export function Prompter() {
   const [demoId, setDemoId] = useState(() => new URLSearchParams(location.search).get('demo') ?? '');
@@ -64,7 +75,12 @@ export function Prompter() {
   const [capture, setCapture] = useState<CaptureStatus>('pending');
   const [shortcutIssue, setShortcutIssue] = useState<string | null>(null);
   const [panel, setPanel] = useState<null | 'display' | 'reference' | 'jump' | 'voice' | 'layout'>(null);
-  const [refIdx, setRefIdx] = useState<number | null>(null);
+  /** the reference section on screen, and the line in it that was chosen */
+  const [answer, setAnswer] = useState<{ id: string; text: string | null; nth: number } | null>(null);
+  /** the search is open but Windows didn't give it the keyboard */
+  const [needsClick, setNeedsClick] = useState(false);
+  /** where the presenter was in the script when they opened a reference section */
+  const scriptPlace = useRef<{ id: string; top: number; word: number; para: number; offset: number; view: Density } | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [scrollPaused, setScrollPaused] = useState(false);   // paused by the presenter (button / hotkey)
   const [hovering, setHovering] = useState(false);
@@ -83,11 +99,12 @@ export function Prompter() {
   const cur = Math.min(session.current, Math.max(0, run.length - 1));
   const section = run[cur];
   const next = run[cur + 1];
-  const shownId = refIdx !== null ? refs[refIdx]?.id : section?.id;
-  const shownScript = (refIdx !== null ? refs[refIdx] : section)?.script ?? '';
+  const refSection = (answer && refs.find(s => s.id === answer.id)) || null; // none if it was deleted meanwhile
+  const shownId = (refSection ?? section)?.id;
+  const shownScript = (refSection ?? section)?.script ?? '';
   const density: Density = DENSITIES.some(d => d.k === pp.density) ? pp.density : 'full';
   const voice = useVoiceFollow({
-    body, manualUntil, micId: pp.micId,
+    body, manualUntil, micId: pp.micId, hold: !!refSection,
     readingLine: meeting ? pp.meeting.readingLine : 0.3,
     layoutKey: `${shownId}|${shownScript.length}|${pp.mode}|${pp.expanded}|${!!demo}|${density}|${meeting}|${blank}`,
   });
@@ -154,6 +171,7 @@ export function Prompter() {
       const s = p.sessions[e.id];
       setSession(s ? { current: s.current, completed: s.completed, history: s.history } : { current: 0, completed: [], history: [] });
       setTimer({ start: Date.now(), pausedAt: 0, offset: 0 });
+      setAnswer(null); setPanel(null);
       setDemoId(e.id);
     }
   }), [demoId, loadDemo, applyCapture]);
@@ -243,11 +261,43 @@ export function Prompter() {
         history: [...s.history.slice(-49), s.current],
       };
     });
-    setRefIdx(null);
+    setAnswer(null);
     setPanel(null);
     body.current?.scrollTo({ top: 0 });
   }, [run]);
-  useEffect(() => { voice.resetPosition(); }, [shownId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openAnswer = (a: Answer) => {
+    const el = body.current;
+    if (!refSection && section && el) {
+      const box = el.getBoundingClientRect().top;
+      const first = paragraphs(el).find(p => p.el.getBoundingClientRect().bottom > box + 1);
+      scriptPlace.current = { id: section.id, top: el.scrollTop, word: voice.position(), para: first?.para ?? -1, offset: first ? first.el.getBoundingClientRect().top - box : 0, view: density };
+    }
+    setAnswer({ id: refs[a.section].id, text: a.text, nth: a.nth }); setPanel(null);
+  };
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const from = (n: Element) => el.scrollTop + n.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    if (!refSection) {
+      const place = scriptPlace.current;
+      if (place?.id !== shownId || !place) return;
+      // by paragraph, because the text size, window or script view may have changed meanwhile
+      const line = place.para < 0 ? null : paragraphs(el).filter(p => p.para <= place.para).pop()?.el;
+      el.scrollTo({ top: Math.round(line ? from(line) - (place.view === density ? place.offset : 0) : place.top) });
+      return;
+    }
+    const line = answer?.text ? [...el.querySelectorAll('.rich')].flatMap(linesIn).filter(l => l.text === answer.text)[answer.nth]?.el : null;
+    el.querySelectorAll('.answer-line').forEach(n => n.classList.remove('answer-line'));
+    if (!line) { el.scrollTo({ top: 0 }); return; }
+    line.classList.add('answer-line');
+    el.scrollTo({ top: Math.max(0, from(line) - 8) });
+  }, [answer, shownId, blank, pp.expanded, meeting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (answer && !refSection) setAnswer(null); }, [answer, refSection]);
+  useEffect(() => {
+    const was = scriptPlace.current;
+    if (!refSection) scriptPlace.current = null;
+    voice.resetPosition(!refSection && was?.id === shownId ? was?.word : -1);
+  }, [shownId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextSection = useCallback(() => go(session.current + 1, true), [go, session.current]);
   const prevSection = useCallback(() => go(session.current - 1), [go, session.current]);
@@ -258,6 +308,7 @@ export function Prompter() {
       const target = h.pop()!;
       return { ...s, current: target, history: h };
     });
+    setAnswer(null);
     body.current?.scrollTo({ top: 0 });
   };
   const toggleComplete = () => {
@@ -271,6 +322,8 @@ export function Prompter() {
     setSectionMark(0);
     if (demo) setTalkStart(startOf(null, demo.id, run, 0, 0));
     setConfirmRestart(false);
+    scriptPlace.current = null; // start at the top, even if an answer was open
+    setAnswer(null);
     setPanel(null);
     body.current?.scrollTo({ top: 0 });
   };
@@ -294,6 +347,22 @@ export function Prompter() {
   // Hiding goes through the native side (same path as the panic hotkey): blank, then hide.
   const hide = useCallback(async () => { voiceStop(); setBlank(true); await prompterVisibility('hide'); }, [voiceStop]);
   const toggleVisible = useCallback(async () => { if (await isVisible()) await hide(); else await prompterVisibility('show'); }, [hide]);
+  // After the hotkey the keyboard is here while the search is open, and goes back when it closes.
+  const searching = panel === 'reference';
+  const searchNo = useRef(0); // so a late reply about the keyboard can't touch the next search
+  useEffect(() => { if (searching) return () => { searchNo.current++; setNeedsClick(false); returnKeyboard().catch(() => {}); }; }, [searching]);
+  const quickAnswers = () => {
+    if (blank || !demo || !section) return; // hidden, or nothing to show it over
+    if (searching) setPanel(null);
+    else if (refSection) setAnswer(null);
+    else {
+      setPanel('reference');
+      // with nothing to search there is no box to type in, so the keyboard stays where it is
+      const mine = ++searchNo.current;
+      const refused = () => { if (mine === searchNo.current && !document.hasFocus()) setNeedsClick(true); };
+      if (refs.length) borrowKeyboard().then(ok => { if (!ok) refused(); }, refused);
+    }
+  };
   const setDensity = useCallback((d: Density) => savePrompter(p => { p.prompter.density = d; }), [savePrompter]);
   const cycleDensity = useCallback(() => {
     const i = DENSITIES.findIndex(d => d.k === ppRef.current.density);
@@ -324,6 +393,7 @@ export function Prompter() {
     toggleVoice: () => toggleVoiceRef.current(),
     togglePause: () => togglePauseRef.current(),
     cycleDensity,
+    quickAnswers,
     clickThrough: toggleClickThrough,
   };
   const sc = prefs.shortcuts;
@@ -344,8 +414,8 @@ export function Prompter() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'F5' || (e.ctrlKey && !e.altKey && !e.shiftKey && /^[rp]$/i.test(e.key))) { e.preventDefault(); return; }
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       const configured = (Object.entries(sc) as [keyof Shortcuts, string][]).find(([, acc]) => matches(e, acc));
       if (configured) {
         e.preventDefault();
@@ -358,14 +428,14 @@ export function Prompter() {
         ' ': () => togglePauseRef.current(),
         ArrowRight: nextSection, PageDown: nextSection, ArrowLeft: prevSection, PageUp: prevSection,
         ArrowDown: () => scrollBy(90), ArrowUp: () => scrollBy(-90), '+': () => setFont(2), '=': () => setFont(2), '-': () => setFont(-2),
-        Escape: () => (panel ? setPanel(null) : refIdx !== null ? setRefIdx(null) : undefined),
+        Escape: () => (panel ? setPanel(null) : refSection ? setAnswer(null) : undefined),
       };
       const fn = map[e.key];
       if (fn) { e.preventDefault(); fn(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [sc, pp.globalShortcuts, nextSection, prevSection, scrollBy, setFont, panel, refIdx, safety]);
+  }, [sc, pp.globalShortcuts, nextSection, prevSection, scrollBy, setFont, panel, refSection, safety]);
 
   // ---------- timer ----------
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
@@ -395,6 +465,7 @@ export function Prompter() {
   // ---------- auto-scroll (manual scrolling always wins) ----------
   // Why auto-scroll is currently holding still (null = moving).
   const holdReason: string | null = !scrolling ? null
+    : searching || refSection ? 'Paused while an answer is open'
     : scrollPaused ? 'Paused'
     : pp.pauseOnHover && hovering ? 'Paused while the pointer is over the text'
     : pp.pauseOnSilence && !silenceErr && !speaking ? 'Paused, waiting for you to speak'
@@ -448,7 +519,6 @@ export function Prompter() {
   if (error) return <Shell style={style}><div className="p-error"><Icon name="alert" /> {error}<button className="p-btn" onClick={closeWindow}>Close</button></div></Shell>;
   if (!demo || !section) return <Shell style={style}><div className="p-error">{demo ? 'This script has no run-through sections.' : 'Loading…'}</div></Shell>;
 
-  const refSection = refIdx !== null ? refs[refIdx] : null;
   const shown = refSection ?? section;
   const isDone = session.completed.includes(section.id);
   const progressPct = run.length > 1 ? (cur / (run.length - 1)) * 100 : 100;
@@ -506,6 +576,18 @@ export function Prompter() {
     </>
   );
 
+  const answersButton = () => refs.length > 0 && (
+    <button className={`p-icon${searching || refSection ? ' on' : ''}`} {...iconHint('Quick answers', `Searches your cheat sheets, Q&A and checklists (${prettyAccel(sc.quickAnswers)}).`)} onClick={() => setPanel(p => (p === 'reference' ? null : 'reference'))}><Icon name="book" size={14} /></button>
+  );
+  const answersPanel = () => searching && (
+    <Panel onClose={() => setPanel(null)} title="Quick answers"><Answers refs={refs} needsClick={needsClick} onTyping={() => setNeedsClick(false)} onChoose={openAnswer} onClose={() => setPanel(null)} /></Panel>
+  );
+  const backBar = () => refSection && (
+    <button className="p-answer-back" {...hint('Back to the script', `Returns to where you were (${prettyAccel(sc.quickAnswers)}).`)} onClick={() => setAnswer(null)}>
+      <Icon name="chevronLeft" size={12} /><span>Back to {cur + 1}. {section.title}</span><span className="p-spacer" /><span>{prettyAccel(sc.quickAnswers)}</span>
+    </button>
+  );
+
   // ---------- meeting ----------
   if (meeting) {
     const reminder = firstLine(section.reminders);
@@ -521,12 +603,14 @@ export function Prompter() {
           )}
           <CaptureChip status={capture} small />
           {densitySeg(true)}
+          {answersButton()}
           <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} {...iconHint(voiceOn ? 'Stop voice following' : 'Voice following', voiceOn ? `Turns the microphone off (${prettyAccel(sc.toggleVoice)}).` : `Uses your microphone to scroll as you speak (${prettyAccel(sc.toggleVoice)}).`)} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
           <button className={`p-icon${panel === 'layout' ? ' on' : ''}`} {...iconHint('Meeting layout', 'Position, text size, microphone and screen-sharing privacy.')} onClick={() => openPanel('layout')}><Icon name="settings" size={14} /></button>
           <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
           <button className="p-icon" {...iconHint('End Meeting Mode', 'Closes the teleprompter. Your script and place are saved.')} onClick={closeWindow}><Icon name="close" size={14} /></button>
         </div>
-        {(reminder || section.minutes || keeping) && (
+        {backBar()}
+        {!refSection && (reminder || section.minutes || keeping) && (
           <div className={`p-remind ${sectionTime}`} {...(reminder ? hint('Reminder', reminder) : {})}>
             {reminder && <><Icon name="alert" size={12} /><span className="p-remind-text">{reminder}</span></>}
             <span className="p-spacer" />
@@ -538,14 +622,15 @@ export function Prompter() {
         <div className={`p-body compact meeting align-${pp.meeting.align}`} ref={body} onWheel={onManual} onPointerDown={onManual}
           style={{ '--p-reading': `${Math.round(pp.meeting.readingLine * 100)}%` } as React.CSSProperties}
           onPointerEnter={() => setHovering(true)} onPointerLeave={() => setHovering(false)}>
-          <SectionView s={section} mode="focus" density={density} hideReminders />
+          {refSection ? <SectionView s={refSection} mode="full" /> : <SectionView s={section} mode="focus" density={density} hideReminders />}
         </div>
-        <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next} pauseKey={prettyAccel(sc.togglePause)} />
+        <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next && !refSection} pauseKey={prettyAccel(sc.togglePause)} />
         <div className="p-foot compact">
           <button className="p-icon" {...iconHint('Previous section', `Goes back one section (${prettyAccel(sc.previous)}).`)} onClick={prevSection} disabled={cur === 0}><Icon name="chevronLeft" /></button>
           {progress()}
           <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} {...iconHint('Next section', next ? `Goes to “${next.title}” (${prettyAccel(sc.next)}).` : 'This is the last section.')} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
         </div>
+        {answersPanel()}
         {panel === 'layout' && (
           <Panel onClose={() => setPanel(null)} title="Meeting layout">
             <div className="p-ctl"><span>Under webcam</span>
@@ -572,7 +657,7 @@ export function Prompter() {
             <div className="p-panel-sep" />
             {deviceAndSafety()}
             <p className="p-note">Undercue reopens Meeting Mode where you left it. Drag the top bar to move it, or the corner to resize.</p>
-            <p className="p-note">Keys: {prettyAccel(sc.toggleVisible)} hide/show · {prettyAccel(sc.next)} / {prettyAccel(sc.previous)} next/previous · {prettyAccel(sc.cycleDensity)} script view · {prettyAccel(sc.toggleVoice)} voice · {prettyAccel(sc.togglePause)} pause · {prettyAccel(sc.scrollDown)} / {prettyAccel(sc.scrollUp)} scroll.</p>
+            <p className="p-note">Keys: {refs.length > 0 && <>{prettyAccel(sc.quickAnswers)} quick answers · </>}{prettyAccel(sc.toggleVisible)} hide/show · {prettyAccel(sc.next)} / {prettyAccel(sc.previous)} next/previous · {prettyAccel(sc.cycleDensity)} script view · {prettyAccel(sc.toggleVoice)} voice · {prettyAccel(sc.togglePause)} pause · {prettyAccel(sc.scrollDown)} / {prettyAccel(sc.scrollUp)} scroll.</p>
             {shortcutIssue && <p className="p-note warn">{shortcutIssue}</p>}
           </Panel>
         )}
@@ -590,13 +675,15 @@ export function Prompter() {
           <span className="p-count" data-tauri-drag-region={!pp.locked || undefined}>{cur + 1}<span>/{run.length}</span></span>
           <span className="p-title" data-tauri-drag-region={!pp.locked || undefined} {...hint(section.title)}>{section.title}</span>
           <CaptureChip status={capture} small />
+          {answersButton()}
           <button className={`p-icon voice ${voice.state}`} onClick={toggleVoice} {...iconHint(voiceOn ? 'Stop voice following' : 'Voice following', voiceOn ? `Turns the microphone off (${prettyAccel(sc.toggleVoice)}).` : `Uses your microphone to scroll as you speak (${prettyAccel(sc.toggleVoice)}).`)} aria-pressed={voiceOn}><Icon name={voiceOn ? 'mic' : 'micOff'} size={14} /></button>
           <button className="p-icon" {...iconHint('Expand', `Shows the full teleprompter with all its controls (${prettyAccel(sc.toggleExpanded)}).`)} onClick={toggleExpanded}><Icon name="expand" size={14} /></button>
           <button className="p-icon" {...iconHint('Hide', hideText)} onClick={hide}><Icon name="eyeOff" size={14} /></button>
         </div>
+        {backBar()}
         <div className="p-body compact" ref={body} onWheel={onManual} onPointerDown={onManual}
           onPointerEnter={() => setHovering(true)} onPointerLeave={() => setHovering(false)}>
-          <SectionView s={section} mode="focus" density={density} />
+          {refSection ? <SectionView s={refSection} mode="full" /> : <SectionView s={section} mode="focus" density={density} />}
         </div>
         {(voice.state === 'error' || voice.state === 'loading') && <VoiceStrip voice={voice} show={false} nextKey={prettyAccel(sc.next)} hasNext={!!next} />}
         <div className="p-foot compact">
@@ -604,6 +691,7 @@ export function Prompter() {
           {progress()}
           <button className={`p-icon next${voice.nearEnd && next ? ' nudge' : ''}`} {...iconHint('Next section', next ? `Goes to “${next.title}” (${prettyAccel(sc.next)}).` : 'This is the last section.')} onClick={nextSection} disabled={!next}><Icon name="chevronRight" /></button>
         </div>
+        {answersPanel()}
         {panel === 'voice' && <VoiceConsent onCancel={() => setPanel(null)} onStart={() => { savePrompter(p => { p.prompter.voiceConsent = true; }); setPanel(null); setScrolling(false); voice.start(); }} />}
         {!pp.locked && <div className="p-grip" onMouseDown={startResize} aria-hidden="true" />}
       </Shell>
@@ -642,11 +730,9 @@ export function Prompter() {
             {!refSection && section.minutes ? <span className={`p-badge ${sectionTime}`} {...hint('Planned time', sectionHint)}>~{section.minutes} min</span> : null}
             {!refSection && keeping && <span className={`p-badge p-keeping ${keeping.state}`} {...paceHint}>{keeping.text}</span>}
             {!refSection && isDone && <span className="p-badge done"><Icon name="check" size={11} />Done</span>}
-            {refSection && <button className="p-badge back" onClick={() => setRefIdx(null)}>Back to {cur + 1}. {section.title}</button>}
+            {refSection && <button className="p-badge back" {...hint('Back to the script', `Returns to where you were (${prettyAccel(sc.quickAnswers)}).`)} onClick={() => setAnswer(null)}>Back to {cur + 1}. {section.title}</button>}
           </div>
-          {refs.length > 0 && (
-            <button className={`p-icon${panel === 'reference' || refSection ? ' on' : ''}`} {...iconHint('Reference', 'Opens your cheat sheets, Q&A and checklists.')} onClick={() => setPanel(p => (p === 'reference' ? null : 'reference'))}><Icon name="book" size={15} /></button>
-          )}
+          {answersButton()}
         </div>
         <div className="p-modes" role="tablist" aria-label="Display mode">
           {MODES.map(m => <button key={m.k} role="tab" aria-selected={pp.mode === m.k} className={pp.mode === m.k ? 'on' : ''} {...hint(m.label, `${m.tip}.`)} onClick={() => setMode(m.k)}>{m.label}</button>)}
@@ -660,7 +746,7 @@ export function Prompter() {
         <SectionView s={shown} next={refSection ? undefined : next} mode={refSection ? 'full' : pp.mode} density={refSection ? 'full' : density} />
       </div>
 
-      <VoiceStrip voice={voice} show={pp.showHeard} nextKey={prettyAccel(sc.next)} hasNext={!!next} pauseKey={prettyAccel(sc.togglePause)} />
+      <VoiceStrip voice={voice} show={pp.showHeard} nextKey={prettyAccel(sc.next)} hasNext={!!next && !refSection} pauseKey={prettyAccel(sc.togglePause)} />
       {scrolling && (
         <div className={`p-scroll${holdReason ? ' held' : ''}`}>
           <button className="p-icon" onClick={togglePause} {...iconHint(scrollPaused ? 'Resume' : 'Pause', `${scrollPaused ? 'Starts' : 'Stops'} the script scrolling (${prettyAccel(sc.togglePause)}).`)}><Icon name={scrollPaused ? 'play' : 'pause'} size={13} /></button>
@@ -702,16 +788,7 @@ export function Prompter() {
           )}
         </Panel>
       )}
-      {panel === 'reference' && (
-        <Panel onClose={() => setPanel(null)} title="Reference">
-          {refs.map((s, i) => (
-            <button key={s.id} className={`p-row${refIdx === i ? ' cur' : ''}`} onClick={() => { setRefIdx(i); setPanel(null); body.current?.scrollTo({ top: 0 }); }}>
-              <Icon name="book" size={13} /><span className="p-row-title">{s.title}</span>
-            </button>
-          ))}
-          <p className="p-note">Opening a reference page does not change your place in the run-through.</p>
-        </Panel>
-      )}
+      {answersPanel()}
       {panel === 'voice' && <VoiceConsent onCancel={() => setPanel(null)} onStart={() => { savePrompter(p => { p.prompter.voiceConsent = true; }); setPanel(null); setScrolling(false); voice.start(); }} />}
       {panel === 'display' && (
         <Panel onClose={() => setPanel(null)} title="Display">
@@ -726,7 +803,7 @@ export function Prompter() {
           <div className="p-panel-sep" />
           {deviceAndSafety()}
           {shortcutIssue && <p className="p-note warn">{shortcutIssue}</p>}
-          <p className="p-note">Shortcuts: {prettyAccel(sc.next)} next · {prettyAccel(sc.previous)} previous · {prettyAccel(sc.toggleVisible)} hide/show · {prettyAccel(sc.toggleExpanded)} expand · {prettyAccel(sc.cycleDensity)} script view · {prettyAccel(sc.toggleVoice)} voice · {prettyAccel(sc.togglePause)} pause/resume.</p>
+          <p className="p-note">Shortcuts: {refs.length > 0 && <>{prettyAccel(sc.quickAnswers)} quick answers · </>}{prettyAccel(sc.next)} next · {prettyAccel(sc.previous)} previous · {prettyAccel(sc.toggleVisible)} hide/show · {prettyAccel(sc.toggleExpanded)} expand · {prettyAccel(sc.cycleDensity)} script view · {prettyAccel(sc.toggleVoice)} voice · {prettyAccel(sc.togglePause)} pause/resume.</p>
         </Panel>
       )}
       {!pp.locked && <div className="p-grip" onMouseDown={startResize} aria-hidden="true" />}

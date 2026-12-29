@@ -32,6 +32,12 @@ Switch at any time with the buttons in the top bar or **Ctrl + Alt + M**.
 
 Prompts and keywords are taken from your own script by fixed rules. Every word shown is a word you wrote, in the same order, so nothing is invented and no AI is involved. Action cues (▸ lines) are always shown in full. Voice following works in all three views: in the short views, the line for the paragraph you are speaking is highlighted and kept at the reading line.
 
+## Quick answers (📖 in the top bar)
+
+Press **Ctrl + Alt + Q**, type a word from the question, and press **Enter** to show that line from your Reference sections. The same keys take you back to your place in the script. The 📖 button appears only if the script has a Reference section.
+
+**This is the one time Undercue takes the keyboard from your meeting app**, and only because you pressed the hotkey. Until you choose a line or press Esc, Space won't unmute you in Teams or Zoom. Then the keyboard goes back. More in the [user guide](USER_GUIDE.md#4-present).
+
 ## Layout settings (⚙ in the top bar)
 
 - **Under webcam:** Left, Centre or Right of the chosen display. Use Left or Right for an external webcam that is not centred.

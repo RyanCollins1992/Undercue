@@ -41,6 +41,14 @@ describe('updatePrefs', () => {
     expect(saved.prompter.compactRect).toEqual({ x: 10, y: 20, w: 300, h: 200 });
   });
 
+  it('adds the quick answers keys to older settings, after an action that already uses them', () => {
+    // hotkeys are registered in this order, so the action you chose them for keeps them
+    const { shortcuts } = mergePrefs({ shortcuts: { next: 'Control+Alt+Q' } });
+    expect(shortcuts.quickAnswers).toBe('Control+Alt+Q');
+    const using = Object.entries(shortcuts).filter(([, keys]) => keys === 'Control+Alt+Q').map(([action]) => action);
+    expect(using).toEqual(['next', 'quickAnswers']);
+  });
+
   it('applies one window\'s changes in order', async () => {
     const update = await openWindow();
     const toggle = (p: Prefs) => { p.theme = p.theme === 'dark' ? 'light' : 'dark'; };

@@ -11,7 +11,9 @@
 //! * The main window offers the same actions as buttons (fallback if another
 //!   app has taken a hotkey).
 //! * Showing the window or switching click-through never keeps the keyboard
-//!   focus away from the meeting app (see `keeping_focus`).
+//!   focus away from the meeting app (see `keeping_focus`). The one exception is
+//!   when the presenter asks to type, with the quick answers hotkey: the
+//!   keyboard is borrowed, then given back (see `borrow_keyboard`).
 //! * The teleprompter page's own hotkeys (next section, scrolling…) are registered
 //!   here too, at its request. The page can't touch hotkeys itself, so asking
 //!   for the keys of a safety hotkey never releases it or takes it over.
@@ -47,6 +49,10 @@ struct Inner {
     /// The teleprompter page's own hotkeys: those it asked for, and those registered.
     page_wanted: Vec<String>,
     page_held: Vec<String>,
+    /// When one of the page's hotkeys was last pressed, and the window in front then.
+    pressed: Option<(Instant, isize)>,
+    /// The window to give the keyboard back to.
+    borrowed_from: Option<isize>,
 }
 
 /// A safety hotkey: the keys the user chose, and the keys registered now.
@@ -116,6 +122,17 @@ fn should_give_back(before: isize, after: isize, prompter: isize, before_is_ours
     before != 0 && prompter != 0 && after == prompter && before != prompter && !before_is_ours
 }
 
+/// The page may take the keyboard only just after the presenter pressed one of
+/// its hotkeys, so a fault in the page can't take it from the meeting app.
+fn may_borrow(since_press: Option<Duration>, visible: bool) -> bool {
+    visible && since_press.is_some_and(|t| t < Duration::from_secs(2))
+}
+
+/// Only if the teleprompter still has it: the presenter may have clicked elsewhere.
+fn should_return(from: isize, front: isize, prompter: isize) -> bool {
+    from != 0 && from != prompter && prompter != 0 && front == prompter
+}
+
 #[cfg(windows)]
 mod focus {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -142,6 +159,12 @@ mod focus {
         }
     }
 
+    /// Asks Windows directly. The window library's own call sends a made-up Alt
+    /// key press when Windows refuses.
+    pub fn give(hwnd: isize) -> bool {
+        unsafe { SetForegroundWindow(hwnd as HWND) != 0 }
+    }
+
     pub fn give_back_if_taken(before: isize, w: &tauri::WebviewWindow) {
         if super::should_give_back(before, foreground(), handle(w), before != 0 && ours(before)) {
             // Allowed: Undercue is the foreground process at this point.
@@ -153,6 +176,8 @@ mod focus {
 #[cfg(not(windows))]
 mod focus {
     pub fn foreground() -> isize { 0 }
+    pub fn handle(_w: &tauri::WebviewWindow) -> isize { 0 }
+    pub fn give(_hwnd: isize) -> bool { false }
     pub fn give_back_if_taken(_before: isize, _w: &tauri::WebviewWindow) {}
 }
 
@@ -222,7 +247,12 @@ fn visibility(app: &AppHandle, action: &str) -> Result<bool, String> {
     } else {
         // blank the script first, then hide; the hide does not wait for the page
         let _ = w.emit_to(PROMPTER, "cue-blank", true);
+        let borrowed = app.state::<Safety>().inner.lock().unwrap().borrowed_from.take();
+        let had_keyboard = borrowed.is_some_and(|from| should_return(from, focus::foreground(), focus::handle(&w)));
         w.hide().map_err(|e| e.to_string())?;
+        if let Some(from) = borrowed.filter(|_| had_keyboard) {
+            focus::give(from);
+        }
     }
     let _ = app.emit(EVENT, state_with(app, Some(show)));
     Ok(show)
@@ -331,6 +361,7 @@ fn register_page_hotkeys(app: &AppHandle) -> Vec<String> {
         app.global_shortcut()
             .on_shortcut(keys.as_str(), move |app, _sc, ev| {
                 if ev.state() == ShortcutState::Pressed {
+                    app.state::<Safety>().inner.lock().unwrap().pressed = Some((Instant::now(), focus::foreground()));
                     let _ = app.emit_to(PROMPTER, PAGE_KEY, &pressed);
                 }
             })
@@ -347,6 +378,34 @@ fn register_page_hotkeys(app: &AppHandle) -> Vec<String> {
 pub fn set_prompter_shortcuts(app: AppHandle, keys: Vec<String>) -> Vec<String> {
     app.state::<Safety>().inner.lock().unwrap().page_wanted = keys;
     register_page_hotkeys(&app)
+}
+
+/// Gives the teleprompter the keyboard, for typing in quick answers. Returns
+/// whether it has it: Windows may refuse, and then the presenter has to click.
+#[tauri::command]
+pub fn borrow_keyboard(app: AppHandle) -> bool {
+    let Some(w) = app.get_webview_window(PROMPTER) else { return false };
+    let s = app.state::<Safety>();
+    let pressed = s.inner.lock().unwrap().pressed.take();
+    if !may_borrow(pressed.map(|(at, _)| at.elapsed()), w.is_visible().unwrap_or(false)) {
+        return false;
+    }
+    let ok = focus::give(focus::handle(&w));
+    if ok {
+        s.inner.lock().unwrap().borrowed_from = pressed.map(|(_, from)| from);
+    }
+    ok
+}
+
+/// Gives the keyboard back to the window that had it before `borrow_keyboard`.
+#[tauri::command]
+pub fn return_keyboard(app: AppHandle) {
+    let from = app.state::<Safety>().inner.lock().unwrap().borrowed_from.take();
+    if let (Some(from), Some(w)) = (from, app.get_webview_window(PROMPTER)) {
+        if should_return(from, focus::foreground(), focus::handle(&w)) {
+            focus::give(from);
+        }
+    }
 }
 
 /// Register (or re-register) the two safety hotkeys. Returns what worked.
@@ -456,6 +515,7 @@ pub fn on_prompter_closed(app: &AppHandle) {
         let mut g = s.inner.lock().unwrap();
         g.click_through = false;
         g.page_wanted.clear();
+        g.borrowed_from = None;
     }
     release_page_hotkeys(app);
     broadcast(app);
@@ -463,13 +523,30 @@ pub fn on_prompter_closed(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{page_hotkeys, refresh, should_give_back, Inner, should_raise, woke_up, Hotkey, CHECK_EVERY};
+    use super::{may_borrow, page_hotkeys, refresh, should_give_back, should_return, Inner, should_raise, woke_up, Hotkey, CHECK_EVERY};
     use std::cell::RefCell;
     use std::time::Duration;
 
     const MEETING: isize = 100; // another program's window, e.g. Teams
     const MAIN: isize = 200; // Undercue's main window
     const PROMPTER: isize = 300;
+
+    #[test]
+    fn the_page_gets_the_keyboard_only_just_after_its_hotkey() {
+        let secs = Duration::from_secs;
+        assert!(may_borrow(Some(Duration::from_millis(50)), true));
+        assert!(!may_borrow(Some(secs(2)), true), "too late");
+        assert!(!may_borrow(None, true), "no key was pressed");
+        assert!(!may_borrow(Some(secs(0)), false), "the teleprompter is hidden");
+    }
+
+    #[test]
+    fn a_borrowed_keyboard_goes_back_unless_the_presenter_moved_on() {
+        assert!(should_return(MEETING, PROMPTER, PROMPTER));
+        assert!(!should_return(MEETING, 400, PROMPTER), "another window was clicked");
+        assert!(!should_return(PROMPTER, PROMPTER, PROMPTER), "the teleprompter had it already");
+        assert!(!should_return(0, PROMPTER, PROMPTER), "nothing had it");
+    }
 
     #[test]
     fn focus_taken_from_another_program_goes_back() {
