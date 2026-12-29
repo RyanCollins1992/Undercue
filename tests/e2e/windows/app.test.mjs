@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { App, DATA, end, ended, fixture, script, until } from './app.mjs';
+import { App, DATA, end, ended, fixture, script, sleep, until } from './app.mjs';
 
 const toast = script('toast-1', 'Toast speech', [['Welcome', 'Hello there friends'], ['Thanks', 'Thank you all for coming'], ['Close', 'Raise your glasses']]);
 
@@ -613,5 +613,134 @@ describe('a settings file where "next section" has the panic hotkey', () => {
     await app.press('Control+Alt+H');
     await until('the window to hide', async () => !(await app.look()).visible, 5000);
     await until('the script to be blanked', async () => !(await prompter.text()).includes('friends'), 5000);
+  });
+});
+
+// The page gets a stand-in microphone that these tests can "unplug", and a stand-in
+// speech worker, so no real device or speech model is used.
+describe('losing the microphone', () => {
+  let app, prompter;
+  const lines = Array.from({ length: 60 }, (_, i) => `<p>Line ${i + 1} of the talk goes here.</p>`).join('');
+  const talk = { ...toast, id: 'mic-1', name: 'Garden talk', sections: [
+    { ...toast.sections[0], id: 'm1', title: 'First', script: '<p>Welcome everyone to our honest garden workshop about growing tomatoes.</p>' + lines },
+    { ...toast.sections[0], id: 'm2', title: 'Second', script: '<p>The second part.</p>' },
+  ] };
+  const standIns = () => prompter.run(() => {
+    if (window.mics) return;
+    window.mics = [];
+    navigator.mediaDevices.getUserMedia = async () => {
+      if (window.noMic) throw new DOMException('none', 'NotFoundError');
+      const stream = new AudioContext().createMediaStreamDestination().stream; // silence
+      window.mics.push(stream.getAudioTracks()[0]);
+      return stream;
+    };
+    window.unplug = () => { const t = window.mics.at(-1); t.stop(); t.dispatchEvent(new Event('ended')); };
+    const plain = window.fetch;
+    window.fetch = (url, o) => (String(url).endsWith('model.tar.gz') ? Promise.resolve(new Response('')) : plain(url, o));
+    window.Worker = class {
+      constructor() { window.speech = this; }
+      postMessage(m) {
+        if (m.action === 'load') setTimeout(() => this.onmessage({ data: { event: 'load', result: true } }));
+        if (m.action === 'create') this.id = m.recognizerId;
+      }
+      say(text) { this.onmessage({ data: { event: 'result', recognizerId: this.id, result: { text } } }); }
+      terminate() {}
+    };
+  });
+  const top = () => prompter.run(() => document.querySelector('.p-body').scrollTop);
+  const says = words => until(`"${words}"`, async () => (await prompter.text()).includes(words), 5000);
+  const openMics = () => prompter.run(() => window.mics.filter(t => t.readyState === 'live').length);
+  const held = async () => { await sleep(700); const at = await top(); await sleep(700); assert.equal(await top(), at); };
+  const moves = async () => { const at = await top(); await until('the script to move', async () => (await top()) > at + 3, 5000); };
+
+  before(async () => { app = await App.start({ scripts: [talk], prefs: { prompter: { pauseOnSilence: true, pauseOnHover: false, voiceConsent: true } } }); });
+  after(() => app?.stop());
+
+  const loseWhileScrolling = async () => {
+    await standIns();
+    await app.press('Control+Alt+P');
+    await until('the microphone', async () => (await openMics()) === 1);
+    await prompter.run(() => window.unplug());
+    await says('Microphone disconnected. Paused');
+    assert.equal(await openMics(), 0);
+    await held();
+    // trying again too early changes nothing
+    await prompter.run(() => { window.noMic = true; });
+    await prompter.click('Use the microphone again');
+    await says('Could not open the microphone. Paused');
+    await held();
+    await prompter.run(() => { window.noMic = false; });
+    await prompter.click('Use the microphone again');
+    await until('the message to go', async () => !/microphone/i.test(await prompter.text()));
+    assert.equal(await openMics(), 1);
+    await prompter.run(() => window.unplug());
+    await says('Microphone disconnected. Paused');
+    await prompter.click('Resume');
+    await says('Microphone disconnected. Scrolling without it');
+    await moves();
+    assert.equal(await openMics(), 0);
+    await prompter.click('Use the microphone again');
+    await until('the message to go', async () => !/Microphone disconnected/.test(await prompter.text()));
+    assert.equal(await openMics(), 1);
+    await held(); // the stand-in is silent
+  };
+
+  it('pauses auto-scroll and says why in Meeting Mode, and carries on when asked', async () => {
+    prompter = await app.present('Meeting mode', 'Line 1 of the talk');
+    await loseWhileScrolling();
+    // hiding stops it on purpose: no message afterwards
+    await app.press('Control+Alt+H');
+    await until('the microphone to be released', async () => (await openMics()) === 0);
+    await app.press('Control+Alt+H');
+    await says('Line 1 of the talk');
+    assert.doesNotMatch(await prompter.text(), /disconnected/);
+  });
+
+  it('keeps the place when voice following loses it, and carries on with a click', async () => {
+    const spoken = () => prompter.run(() => [...(CSS.highlights.get('cue-spoken') ?? [])].map(String).join(''));
+    await prompter.click('Voice following');
+    await says('Listening');
+    await prompter.run(() => window.speech.say('welcome everyone to our honest garden workshop'));
+    await until('the spoken words', async () => /garden workshop$/.test(await spoken()));
+    await prompter.run(() => window.unplug());
+    await says('Microphone disconnected. Your place is kept');
+    assert.equal(await openMics(), 0);
+    await prompter.click('Voice following');
+    await says('Listening');
+    assert.match(await spoken(), /^Welcome everyone.*garden workshop$/);
+    // lost while paused: it follows again afterwards, instead of staying paused
+    await app.press('Control+Alt+P');
+    await says('Undercue is not following you');
+    await prompter.run(() => window.unplug());
+    await says('Microphone disconnected.');
+    await prompter.click('Voice following');
+    await says('Listening');
+    await prompter.run(() => window.speech.say('about growing tomatoes'));
+    await until('it to follow again', async () => /growing tomatoes$/.test(await spoken()), 5000);
+    // starting auto-scroll instead clears the message
+    await prompter.run(() => window.unplug());
+    await says('Your place is kept');
+    await app.press('Control+Alt+P');
+    await until('the message to go', async () => !/Your place is kept/.test(await prompter.text()), 5000);
+    await app.press('Control+Alt+H');
+    await until('it to hide', async () => !(await app.look()).visible);
+    await app.press('Control+Alt+H');
+    await says('Welcome everyone');
+    await prompter.click('Voice following');
+    await says('Listening');
+    await prompter.click('Stop voice following');
+    await until('it to stop', async () => (await openMics()) === 0);
+    assert.doesNotMatch(await prompter.text(), /disconnected/);
+  });
+
+  it('does the same in both sizes of the normal teleprompter', async () => {
+    prompter = await app.present('Present', 'Line 1 of the talk');
+    await loseWhileScrolling();
+    await prompter.click('Stop auto-scroll');
+    await until('the microphone to be released', async () => (await openMics()) === 0);
+    await prompter.click('Collapse');
+    await sleep(1000); // the window's size is saved half a second after it changes
+    await loseWhileScrolling();
+    assert.deepEqual(prompter.errors, []);
   });
 });

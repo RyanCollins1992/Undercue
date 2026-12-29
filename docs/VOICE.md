@@ -36,7 +36,8 @@ Audio is **never recorded, saved or sent anywhere**. The recognised words are ke
 
 ## Accuracy and limits
 
-- Choose the microphone in the teleprompter's display settings (⚙ in Meeting Mode). A headset works best. If the chosen microphone is unplugged, Undercue uses the system default.
+- Choose the microphone in the teleprompter's display settings (⚙ in Meeting Mode). A headset works best. If the chosen microphone is missing when you start, Undercue uses the system default.
+- **If the microphone is unplugged while Undercue is listening**, it stops, keeps your place and says so. Undercue doesn't switch to another microphone by itself (with *System default* chosen, Windows may). Click the microphone button to carry on. Auto-scroll with *pause when I stop talking* pauses, so the script can't start moving while you're silent. **Resume** scrolls on without the microphone, and the microphone button beside it tries the microphone again. If that fails, the script stays paused.
 - If you step away from the script (a question, an aside), the strip says **Off script** and Undercue holds your place until you come back to it.
 - The strip shows your pace through the script in words per minute.
 - It works in all three script views (full, smart prompts, keywords). In the short views the line for the paragraph you are speaking is highlighted.

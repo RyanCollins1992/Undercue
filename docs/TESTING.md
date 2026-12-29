@@ -17,6 +17,7 @@ GitHub runs the type check, `npm test`, the Rust lint, the Rust tests and the Wi
 | Real demo plan | `CUE_SAMPLE_PDF=path/to/demo-plan.pdf npm test` | Imports a real plan end-to-end (the PDF is not included in the repository) |
 | Voice following (unit) | `npm test` | Straight reading to the end of a section; misheard words; ad-libbing does not move the position; a few common words do not cause jumps; a skipped sentence is followed; going back to re-read needs clear evidence; tokenizer handles compound words and numbers |
 | Pause when silent (unit) | `npm test` | Speech is detected above background noise; short gaps between words don't pause; a click or cough doesn't start scrolling; a constant fan or air-con is learned as background |
+| Losing the microphone (unit) | `npm test` | With a stand-in microphone: unplugging it stops listening, releases the sound and says so, even while the speech model loads; stopping on purpose shows nothing; an old microphone can't affect a new session; and stopping while it is still opening, or restarting quickly, never leaves a microphone on |
 | AI assistant (unit, fake model) | `npm test` | Source extraction; prompt template and escaping; validator (code fences, prose, broken JSON, wrong shape); fact check (invented numbers and names, dropped facts, fake citations); retry, then safe default; cut-off replies; connection errors; injection guardrail including a benign control |
 | Local AI models only (Rust, fake Ollama) | `cargo test --manifest-path src-tauri/Cargo.toml` | Ollama's cloud models are recognised by name, left out of the list and refused before anything is sent; one saved under another name is refused after asking where it runs, without sending the script; nothing is sent when that answer is cut off or too large; ordinary local models still work, also with servers that don't have that question. Not yet checked with a real Ollama |
 | AI evaluation (real local model) | `CUE_EVAL_URL=… npm run eval:ai` | Golden set with attack cases and a benign control; saves results for comparison |
@@ -119,6 +120,11 @@ Before the fix, the tick boxes tried in Settings kept their old value. Afterward
 - **Real app on Windows 11:** opening with the hotkey, searching, showing the chosen line and returning to the same scroll position; the arrow keys and Esc; lines with a line break or the same words; Meeting Mode, compact and expanded; hiding, moving section, restarting and changing the size or script view with an answer open; auto-scroll waiting; and the keyboard being refused when no hotkey was pressed. All passed.
 - **The page's side of the keyboard:** it asks once per search, gives it back when the search closes in any way tried, doesn't ask when there is nothing to search, and says so when it is refused. The replies were made up by the test.
 - The tests send Undercue a made-up hotkey message instead of pressing real keys. Not tested: the keyboard moving from a real meeting app to Undercue and back, and voice following waiting while an answer is open and carrying on afterwards.
+
+## Results from the lost microphone test
+
+- **Real app on Windows 11, with a stand-in microphone and speech worker:** in Meeting Mode, compact and expanded, auto-scroll paused and said why, scrolled on without the microphone after Resume, and went back to waiting for speech when the microphone was tried again. Trying again before it was back left the script paused. Voice following kept its place and carried on after a click, even if it was paused when the microphone went. Hiding, or stopping on purpose, showed no message. All passed.
+- Simulated only: the unplugging itself. Not tested: a real headset being unplugged (USB, Bluetooth, or the Windows default), which is check 24b in [MEETING_MODE.md](MEETING_MODE.md).
 
 ## Results from the network test
 
