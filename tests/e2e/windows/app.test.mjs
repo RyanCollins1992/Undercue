@@ -733,6 +733,33 @@ describe('losing the microphone', () => {
     assert.doesNotMatch(await prompter.text(), /disconnected/);
   });
 
+  it('never opens the microphone while the teleprompter is hidden', async () => {
+    const opened = () => prompter.run(() => window.mics.length);
+    // the hotkey works while it is showing, and hiding lets the microphone go
+    await app.press('Control+Alt+V');
+    await says('Listening');
+    await app.press('Control+Alt+H');
+    await until('it to hide', async () => !(await app.look()).visible);
+    await until('the microphone to be released', async () => (await openMics()) === 0);
+    const before = await opened(), after = [];
+    for (const keys of ['Control+Alt+V', 'Control+Alt+P']) {
+      await app.press(keys);
+      await sleep(700);
+      after.push(await opened() - before);
+    }
+    assert.deepEqual(after, [0, 0], 'microphones opened by voice following, and by auto-scroll');
+    // nothing was waiting to start when it comes back
+    await app.press('Control+Alt+H');
+    await says('Line 1 of the talk');
+    await held();
+    assert.equal(await opened(), before);
+    assert.doesNotMatch(await prompter.text(), /Listening/);
+    // and both work again
+    await app.press('Control+Alt+V');
+    await says('Listening');
+    await prompter.click('Stop voice following');
+  });
+
   it('does the same in both sizes of the normal teleprompter', async () => {
     prompter = await app.present('Present', 'Line 1 of the talk');
     await loseWhileScrolling();

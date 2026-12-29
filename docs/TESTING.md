@@ -124,6 +124,8 @@ Before the fix, the tick boxes tried in Settings kept their old value. Afterward
 ## Results from the lost microphone test
 
 - **Real app on Windows 11, with a stand-in microphone and speech worker:** in Meeting Mode, compact and expanded, auto-scroll paused and said why, scrolled on without the microphone after Resume, and went back to waiting for speech when the microphone was tried again. Trying again before it was back left the script paused. Voice following kept its place and carried on after a click, even if it was paused when the microphone went. Hiding, or stopping on purpose, showed no message. All passed.
+- **While hidden:** Ctrl + Alt + V, and Ctrl + Alt + P with "pause when I stop talking" on, used to turn the microphone on behind a hidden teleprompter. Now they do nothing until it's shown again.
+- **By the owner, with a real headset and voice:** voice following listened and followed the script (one try).
 - Simulated only: the unplugging itself. Not tested: a real headset being unplugged (USB, Bluetooth, or the Windows default), which is check 24b in [MEETING_MODE.md](MEETING_MODE.md).
 
 ## Results from the network test
