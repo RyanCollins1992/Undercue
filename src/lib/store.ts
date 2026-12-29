@@ -12,11 +12,19 @@ import { parseLibrary, type Library } from './library';
 /** Set when the native side has just repaired a damaged settings file. */
 export type PrefsNotice = 'restored' | 'reset';
 
+/** An earlier version of a script. `version` is when it was kept, in milliseconds. */
+export interface ScriptVersion { version: number; updatedAt: string; sections: number }
+
 export interface Store {
   /** Every script, and any that were just repaired or can't be opened. */
   listDemos(): Promise<Library>;
   loadDemo(id: string): Promise<Demo>;
   saveDemo(d: Demo): Promise<void>;
+  /** Keeps the saved script as an earlier version. Fails if there is no copy. (Saving also keeps one about every ten minutes.) */
+  keepVersion(id: string): Promise<void>;
+  /** Earlier versions, newest first. */
+  listVersions(id: string): Promise<ScriptVersion[]>;
+  loadVersion(id: string, version: number): Promise<Demo>;
   deleteDemo(id: string): Promise<void>;
   /** Keeps the imported file, in place of any earlier one. */
   saveSource(id: string, kind: SourceKind, bytes: Uint8Array): Promise<void>;
@@ -50,6 +58,13 @@ const tauriStore: Store = {
     return d;
   }),
   saveDemo: (d) => queued(() => invoke('save_demo', { id: d.id, demo: d })),
+  keepVersion: (id) => queued(() => invoke('keep_version', { id })),
+  listVersions: (id) => queued(() => invoke('list_versions', { id })),
+  loadVersion: (id, version) => queued(async () => {
+    const d = validateDemo(await invoke('load_version', { id, version }));
+    if (!d) throw new Error('This version is damaged.');
+    return d;
+  }),
   deleteDemo: (id) => queued(() => invoke('delete_demo', { id })),
   saveSource: (id, kind, bytes) => queued(() => invoke('save_source_file', bytes, { headers: { 'x-demo-id': id, 'x-source-kind': kind } })),
   readSource: (id, kind) => queued(async () => {
@@ -78,6 +93,9 @@ const browserStore: Store = {
     return d;
   },
   async saveDemo(d) { localStorage.setItem(LS + 'demo-' + d.id, JSON.stringify(d)); },
+  async keepVersion() { /* only the desktop app keeps versions */ },
+  async listVersions() { return []; },
+  async loadVersion() { throw new Error('Earlier versions are kept only by the desktop app'); },
   async deleteDemo(id) { localStorage.removeItem(LS + 'demo-' + id); sources.delete(id); },
   async saveSource(id, _kind, bytes) { sources.set(id, bytes); },
   async readSource(id) { const b = sources.get(id); if (!b) throw new Error('The original file is not stored with this script'); return b; },

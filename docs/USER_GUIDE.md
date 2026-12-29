@@ -95,6 +95,11 @@ Your words go into the speaking script in the order you wrote them.
 - Changes save automatically ("Saved" appears next to the name).
 - **Preview** shows every section as it will appear in Full Notes mode.
 - **Source file menu.** **Replace file** stores a new source without changing your script. **Rebuild script from file** re-runs the conversion, and can keep a copy of your edited version first.
+- **Previous versions** (the clock button next to *Saved*): choose an earlier version, read it, and select **Restore this version**.
+  - Undercue keeps one when you start changing a script, then about every ten minutes while you edit. It also keeps one before you rebuild the script, delete a section or restore a version, so you can go back again. If it can't keep that copy, it changes nothing and tells you; for a section, it asks whether to delete it anyway.
+  - It keeps up to ten for each script. After that it thins them out: recent ones stay close together, older ones further apart, and the first one always stays.
+  - Restoring brings back the sections and their notes. The script's name and its source file stay as they are.
+  - The versions are on this computer, in the same folder as the script, so they don't protect you if the computer is lost. Words you delete can stay in them until you delete the whole script, and **Duplicate** doesn't copy them.
 
 ### AI assistant (optional)
 
