@@ -128,6 +128,11 @@ Before the fix, the tick boxes tried in Settings kept their old value. Afterward
 - **By the owner, with a real headset and voice:** voice following listened and followed the script (one try).
 - Simulated only: the unplugging itself. Not tested: a real headset being unplugged (USB, Bluetooth, or the Windows default), which is check 24b in [MEETING_MODE.md](MEETING_MODE.md).
 
+## Results from the window size test
+
+- **Real app on Windows 11:** pressing Expand and Collapse again before Windows had resized the window used to save the wrong size for good, so the expanded teleprompter could open at the compact size. Now each keeps its own size, even after five quick changes. The expand hotkey used to shrink Meeting Mode, and now leaves it alone. All passed.
+- Not tested: monitors with different scaling.
+
 ## Results from the network test
 
 A listener on the same PC recorded whether anything arrived from the real app (WebView2 159.0.4402.78), started with its own empty data folder. Each window tried: fetch, image, beacon, WebSocket, prefetch and preconnect, WebRTC over UDP and over TCP, link ping, `window.open`, a new-tab link, moving a blank window, a form, a download link, and moving the page itself. The main window also tried to create a window at a web address. The finished build was tested three times, with the listener at `localhost`, `127.0.0.1` and `[::1]`.

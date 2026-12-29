@@ -166,7 +166,7 @@ These work even while Teams or your browser has focus. Change them in **Settings
 | Full script / smart prompts / keywords | Ctrl + Alt + M |
 | Quick answers: search / back to script | Ctrl + Alt + Q |
 | Click-through on / off | Ctrl + Alt + T |
-| Expand / collapse | Ctrl + Alt + X |
+| Expand / collapse (not in Meeting Mode, which has one size) | Ctrl + Alt + X |
 | Text size + / − | Ctrl + Alt + = / Ctrl + Alt + − |
 | Scroll up / down | Ctrl + Alt + K / Ctrl + Alt + J |
 | Voice following on / off | Ctrl + Alt + V |

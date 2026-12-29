@@ -329,7 +329,6 @@ describe('quick answers', () => {
     prompter = await app.present('Present', 'Line 1 of the talk');
     for (const change of ['Collapse', 'Expand']) {
       await prompter.click(change);
-      await new Promise(r => setTimeout(r, 1000)); // the window's size is saved half a second after it changes
       await prompter.click('Quick answers');
       await type('offline');
       await key('Enter');
@@ -766,8 +765,52 @@ describe('losing the microphone', () => {
     await prompter.click('Stop auto-scroll');
     await until('the microphone to be released', async () => (await openMics()) === 0);
     await prompter.click('Collapse');
-    await sleep(1000); // the window's size is saved half a second after it changes
     await loseWhileScrolling();
     assert.deepEqual(prompter.errors, []);
+  });
+});
+
+describe('changing the size', () => {
+  let app, prompter;
+  const talk = script('size-1', 'Talk to resize', [['One', '<p>Line 1 of the talk.</p>']]);
+  before(async () => { app = await App.start({ scripts: [talk] }); prompter = await app.present('Present', 'Line 1 of the talk'); await sleep(1000); });
+  after(() => app?.stop());
+  const size = () => prompter.run(() => `${innerWidth}x${innerHeight}`);
+  /** Clicks each button as soon as it appears, faster than Windows resizes the window. */
+  const quickly = (...names) => prompter.run(async names => {
+    for (const n of names) {
+      let b;
+      for (let i = 0; i < 500 && !(b = document.querySelector(`button[aria-label="${n}"]`)); i++) await new Promise(r => setTimeout(r, 1));
+      if (!b) throw new Error(`No ${n} button`);
+      b.click();
+    }
+  }, names);
+  const settles = async (what, want) => { await sleep(1200); assert.equal(await size(), want, what); }; // longer than the delayed save
+  const saved = () => { const p = app.saved().prompter, f = r => `${r?.w}x${r?.h}`; return [f(p.expandedRect), f(p.compactRect)]; };
+
+  it('keeps each size when it is changed again at once', async () => {
+    const big = await size();
+    await quickly('Collapse'); await sleep(1200);
+    const small = await size();
+    assert.notEqual(small, big);
+    const sizes = saved();
+    await quickly('Expand', 'Collapse'); await settles('compact, after a quick change', small);
+    await quickly('Expand'); await settles('expanded', big);
+    await quickly('Collapse', 'Expand'); await settles('expanded, after a quick change', big);
+    await quickly('Collapse', 'Expand', 'Collapse', 'Expand', 'Collapse'); await settles('compact, after many', small);
+    assert.deepEqual(saved(), sizes);
+    await quickly('Expand'); await settles('expanded again', big);
+    assert.deepEqual(prompter.errors, []);
+  });
+
+  it('leaves Meeting Mode alone, and its size out of the other two', async () => {
+    const sizes = saved();
+    prompter = await app.present('Meeting mode', 'Line 1 of the talk');
+    await sleep(1200);
+    const meeting = await size(), { expanded } = app.saved().prompter;
+    await app.press('Control+Alt+X');
+    await settles('Meeting Mode', meeting);
+    assert.deepEqual(saved(), sizes);
+    assert.equal(app.saved().prompter.expanded, expanded);
   });
 });

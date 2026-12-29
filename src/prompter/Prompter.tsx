@@ -4,6 +4,7 @@ import { DEFAULT_PREFS, referenceSections, runSections } from '../model';
 import { store } from '../lib/store';
 import { subscribe, send } from '../lib/events';
 import { updatePrefs } from '../lib/prefs';
+import { serialQueue } from '../lib/queue';
 import { isTauri } from '../lib/platform';
 import { hint, iconHint } from '../lib/hints';
 import { matches, NATIVE_SHORTCUTS, prettyAccel } from '../lib/shortcuts';
@@ -49,6 +50,10 @@ function paragraphs(body: HTMLElement): { para: number; el: Element }[] {
   const script = body.querySelector('.sv-script');
   return script ? scriptBlocks(script).map((el, para) => ({ para, el })) : [];
 }
+
+// Changing the size and remembering it take turns. Otherwise a size read while the
+// window is still changing is saved for the wrong view, and stays wrong.
+const sizeTurn = serialQueue();
 
 export function Prompter() {
   const [demoId, setDemoId] = useState(() => new URLSearchParams(location.search).get('demo') ?? '');
@@ -241,14 +246,14 @@ export function Prompter() {
     let un: (() => void) | undefined;
     onMoveOrResize(() => {
       window.clearTimeout(t);
-      t = window.setTimeout(async () => {
+      t = window.setTimeout(() => sizeTurn(async () => {
         const r = await currentRect();
         if (!r || r.w < 80 || r.h < 60 || !(await isVisible())) return;
         if (meetingRef.current) {
           const monitor = await currentMonitorName();
-          updatePrefs(p => { p.prompter.meeting.rect = r; if (monitor) p.prompter.meeting.monitor = monitor; });
-        } else updatePrefs(p => { if (ppRef.current.expanded) p.prompter.expandedRect = r; else p.prompter.compactRect = r; });
-      }, 450);
+          await updatePrefs(p => { p.prompter.meeting.rect = r; if (monitor) p.prompter.meeting.monitor = monitor; });
+        } else await updatePrefs(p => { if (ppRef.current.expanded) p.prompter.expandedRect = r; else p.prompter.compactRect = r; });
+      }).catch(() => {}), 450);
     }).then(u => { un = u; });
     return () => { window.clearTimeout(t); un?.(); };
   }, [ready]);
@@ -336,17 +341,19 @@ export function Prompter() {
   // ---------- display ----------
   const setFont = useCallback((d: number) => savePrompter(p => { p.prompter.fontSize = Math.max(14, Math.min(48, p.prompter.fontSize + d)); }), [savePrompter]);
   const scrollBy = useCallback((d: number) => body.current?.scrollBy({ top: d, behavior: 'smooth' }), []);
-  const toggleExpanded = useCallback(async () => {
+  const toggleExpanded = useCallback(() => sizeTurn(async () => {
+    if (meetingRef.current) return; // Meeting Mode has one size of its own
     const r = await currentRect();
     const wasExpanded = ppRef.current.expanded;
     const p = await updatePrefs(pr => {
       if (r && r.w >= 80 && r.h >= 60) { if (wasExpanded) pr.prompter.expandedRect = r; else pr.prompter.compactRect = r; }
       pr.prompter.expanded = !wasExpanded;
     });
+    ppRef.current = p.prompter; // the next turn may start before this is drawn
     setPrefs(p);
     setPanel(null);
     await resizeKeepingPosition(p.prompter.expanded ? p.prompter.expandedRect : p.prompter.compactRect, p.prompter.expanded ? EXPANDED : COMPACT);
-  }, []);
+  }), []);
   const voiceStop = voice.stop;
   const voiceStopRef = useRef(voiceStop); voiceStopRef.current = voiceStop;
   // Hiding goes through the native side (same path as the panic hotkey): blank, then hide.
