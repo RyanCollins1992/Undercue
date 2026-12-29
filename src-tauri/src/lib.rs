@@ -30,6 +30,7 @@ mod safety;
 mod storage;
 #[cfg(desktop)]
 mod tray;
+mod versions;
 
 use tauri::Manager;
 
@@ -61,6 +62,9 @@ pub fn run() {
             storage::load_demo,
             storage::save_demo,
             storage::delete_demo,
+            storage::keep_version,
+            storage::list_versions,
+            storage::load_version,
             storage::save_source_file,
             storage::read_source_file,
             storage::copy_source_file,
@@ -147,12 +151,15 @@ mod tests {
 
     /// Every command, and which windows may call it. The teleprompter can read
     /// a script but never change, delete or list them, and never reaches the AI.
-    const ACCESS: [(&str, bool, bool); 21] = [
+    const ACCESS: [(&str, bool, bool); 24] = [
         // command, main window, teleprompter
         ("list_demos", true, false),
         ("load_demo", true, true),
         ("save_demo", true, false),
         ("delete_demo", true, false),
+        ("keep_version", true, false),
+        ("list_versions", true, false),
+        ("load_version", true, false),
         ("save_source_file", true, false),
         ("read_source_file", true, false),
         ("copy_source_file", true, false),

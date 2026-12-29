@@ -47,6 +47,7 @@ Dotted lines are the ways your words can leave the computer.
 - **Native code** (`src-tauri/src/`): the only part that touches script files, hotkeys or the AI connection.
   - `lib.rs`: start-up, one copy at a time, quitting, and web permissions (only the teleprompter may use the microphone)
   - `storage.rs`: scripts, the original files and settings
+  - `versions.rs`: earlier versions of each script
   - `safety.rs`: hotkeys, hiding, click-through and staying on top
   - `capture.rs`: capture protection
   - `tray.rs`: the icon next to the clock
@@ -61,6 +62,7 @@ Everything is in one folder, `%LOCALAPPDATA%\<identifier>\`, where the identifie
 | File | What it holds |
 |---|---|
 | `demos\<id>\demo.json` | one script |
+| `demos\<id>\versions\` | up to ten earlier versions of it |
 | `demos\<id>\source.pdf`, `source.docx`, `source.pptx`, `source.txt` or `source.md` | an exact copy of the file last imported or attached, if any |
 | `prefs.json` | settings, window positions and your place in each script |
 | `ai-log.jsonl` | AI timings and results. It holds the text only if you turn that on. Past 2 MB it moves to `ai-log.1.jsonl`, replacing the last one |

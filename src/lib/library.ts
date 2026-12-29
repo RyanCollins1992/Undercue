@@ -29,7 +29,7 @@ export function parseLibrary(raw: unknown): Library {
 export function scriptProblemText(p: ScriptProblem): string {
   const name = p.name ? `“${p.name}”` : 'A script';
   if (p.kind === 'unrepaired') return `${name} is damaged. Undercue opened the last good copy but could not repair the file. Check that the disk isn't full.`;
-  if (p.kind === 'restored') return `${name} was damaged or missing, so Undercue put back the last good copy. Check your most recent changes.`;
+  if (p.kind === 'restored') return `${name} was damaged or missing, so Undercue put back the last good copy, which may be from before your most recent changes. Check it before you present.`;
   if (p.kind === 'damaged') return `A script is damaged and there is no good copy to put back, so it is not in your library. Its files were left in demos\\${p.id} in the data folder.`;
   return `A script can't be read right now, so it is not in your library. Another program may be using demos\\${p.id} in the data folder.`;
 }

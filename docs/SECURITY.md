@@ -28,6 +28,7 @@ prefs.json.bak           the previous settings, kept before each change
 prefs.damaged.json       only if a damaged settings file was found: a copy of it, kept for inspection
 demos\<id>\demo.json     presenter script and section structure (your edits)
 demos\<id>\demo.json.bak      a recent good version of the script, kept at each save
+demos\<id>\versions\       up to ten earlier versions of the script, so words you removed can still be here until you delete the script
 demos\<id>\demo.damaged.json  only if a damaged script was found: a copy of the last one, kept for inspection
 demos\<id>\source.pdf    exact copy of the imported file (never modified): source.pdf, source.docx, source.pptx, source.txt or source.md
 ai-log.jsonl             only if you used the AI assistant: timings and results, and the text sent and received if you turned that on

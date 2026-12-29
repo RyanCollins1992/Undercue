@@ -163,6 +163,15 @@
 .scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5, 6, 10, .55); backdrop-filter: blur(3px); animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
 .modal { width: min(460px, calc(100vw - 40px)); max-height: calc(100vh - 60px); overflow: auto; background: var(--panel); border: 1px solid var(--border-2); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 20px 20px; animation: pop .18s var(--ease); }
+.versions { display: flex; gap: 14px; height: min(380px, 50vh); }
+.versions-list { list-style: none; margin: 0; padding: 0; width: 190px; flex: none; overflow: auto; }
+.versions-list button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; text-align: left; }
+.versions-list button:hover { background: var(--hover); }
+.versions-list button.on { background: var(--active); }
+.versions-text { flex: 1; min-width: 0; overflow: auto; padding: 2px 14px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.versions-text h3 { margin: 14px 0 4px; }
+.versions-error { color: var(--danger); }
+.versions-empty { padding: 18px 0; text-align: center; color: var(--text-2); }
 .modal.wide { width: min(680px, calc(100vw - 40px)); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .modal-head h2 { margin: 0; font-size: 16.5px; font-weight: 650; }

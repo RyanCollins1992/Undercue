@@ -13,6 +13,7 @@ import { planTalk, sayTime, sectionSeconds } from '../lib/readTime';
 import { RichEditor, type RichEditorHandle } from '../components/RichEditor';
 import { SectionView } from '../components/SectionView';
 import { AiPanel } from '../components/AiPanel';
+import { Versions } from '../components/Versions';
 
 type Field = 'script' | 'actions' | 'points' | 'reminders' | 'transition';
 const FIELDS: { key: Field; label: string; hint: string; tone: string }[] = [
@@ -33,6 +34,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   const [preview, setPreview] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [aiUndo, setAiUndo] = useState<{ sectionId: string; field: 'script' | 'transition'; html: string } | null>(null);
   const scriptRef = useRef<RichEditorHandle>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -50,12 +52,24 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   const flush = useCallback(async () => {
     window.clearTimeout(saveTimer.current);
     const d = latest.current;
-    if (!d) return;
-    try { await store.saveDemo(d); setSaving('saved'); send({ type: 'demo-updated', id: d.id }); }
-    catch (e) { setSaving('error'); dlg.toast(`Could not save: ${errMsg(e)}`, 'error'); }
+    if (!d) return false;
+    try { await store.saveDemo(d); setSaving('saved'); send({ type: 'demo-updated', id: d.id }); return true; }
+    catch (e) { setSaving('error'); dlg.toast(`Could not save: ${errMsg(e)}`, 'error'); return false; }
   }, [dlg]);
 
   useEffect(() => () => { void flush(); }, [flush]); // save on leave
+
+  /** Before a big change: saves what is there now and keeps a copy of it. False if there is no copy. */
+  const keepThis = async () => {
+    let saved: Demo | null;
+    do {
+      saved = latest.current;
+      if (!await flush()) return false;
+      try { await store.keepVersion(id); } catch { return false; }
+    } while (latest.current !== saved); // something was typed meanwhile
+    return true;
+  };
+  const NOT_KEPT = 'Nothing was changed, because Undercue could not keep a copy of your current version first. Check that the disk is not full.';
 
   /** Applies a change and schedules an automatic save. */
   const update = useCallback((fn: (d: Demo) => Demo, structural = false) => {
@@ -95,8 +109,12 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   const deleteSection = async () => {
     if (!section) return;
     if (demo.sections.length === 1) { dlg.toast('A script needs at least one section.', 'error'); return; }
-    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its words and notes will be removed from this script. The original file is not changed.</p>, confirmLabel: 'Delete section', danger: true });
+    const ok = await dlg.confirm({ title: `Delete section “${section.title}”?`, body: <p>Its words and notes will be removed from this script. The original file is not changed. You can get them back from Previous versions.</p>, confirmLabel: 'Delete section', danger: true });
     if (!ok) return;
+    if (!await keepThis()) {
+      const anyway = await dlg.confirm({ title: 'Delete without a copy?', body: <p>Undercue could not keep a copy of this version, so you may not be able to get the section back.</p>, confirmLabel: 'Delete anyway', danger: true });
+      if (!anyway) return;
+    }
     const nextSel = demo.sections[idx + 1]?.id ?? demo.sections[idx - 1]?.id ?? null;
     update(d => ({ ...d, sections: d.sections.filter(s => s.id !== section.id) }), true);
     setSel(nextSel);
@@ -163,7 +181,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
     if (!bytes) {
       const ok = await dlg.confirm({
         title: 'Rebuild script from the file?',
-        body: <p>This replaces the current script and sections with a fresh conversion of the stored file. Your edits will be lost unless you keep a copy.</p>,
+        body: <p>This replaces the current script and sections with a fresh conversion of the stored file. The one you have now is kept in Previous versions.</p>,
         checkbox: 'Keep a copy of my current version first', confirmLabel: 'Rebuild',
       });
       if (!ok) return;
@@ -173,9 +191,20 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
     await flush();
     const fresh = await actions.runImport(bytes, fileName ?? demo.source?.fileName ?? 'source.pdf');
     if (!fresh) return;
+    if (!await keepThis()) { dlg.toast(NOT_KEPT, 'error'); return; }
     update(d => ({ ...d, sections: fresh.sections, notes: fresh.notes, source: fresh.source }), true);
     setSel(fresh.sections[0]?.id ?? null);
     dlg.toast('Script rebuilt from the file.');
+  };
+
+  const restoreVersion = async (old: Demo) => {
+    setVersionsOpen(false);
+    if (!await keepThis()) { dlg.toast(NOT_KEPT, 'error'); return; }
+    // The name and the imported file stay: only the script itself goes back.
+    update(d => ({ ...d, sections: old.sections, notes: old.notes }), true);
+    setSel(old.sections[0]?.id ?? null);
+    setAiUndo(null);
+    dlg.toast('Version restored. The one you had is in Previous versions.');
   };
 
   const run = runSections(demo);
@@ -195,6 +224,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
           onChange={e => update(d => ({ ...d, name: e.target.value }))}
           onBlur={() => { if (!demo.name.trim()) update(d => ({ ...d, name: 'Untitled script' })); }} />
         <span className={`save-state ${saving}`}>{saving === 'saving' ? 'Saving…' : saving === 'error' ? 'Not saved' : 'Saved'}</span>
+        <button className="icon-btn" onClick={async () => { await flush(); setVersionsOpen(true); }} {...iconHint('Previous versions', 'Shows earlier versions of this script, so you can get one back.')}><Icon name="history" /></button>
         <div className="topbar-spacer" />
         <SourceMenu demo={demo} onReplace={replaceFile} onReprocess={() => reprocess()} />
         <div className="seg" role="tablist" aria-label="View">
@@ -313,6 +343,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
           ) : <div className="center muted">No section selected</div>}
         </div>
       </div>
+      {versionsOpen && <Versions id={demo.id} onClose={() => setVersionsOpen(false)} onRestore={restoreVersion} />}
       {aiOpen && section && (
         <AiPanel ai={prefs.ai} section={section} next={demo.sections[idx + 1]} onClose={() => setAiOpen(false)}
           onApply={(field, html, how) => {

@@ -120,6 +120,97 @@ describe('library and settings', () => {
     await until('the edit to be saved', () => JSON.stringify(made()).includes('Typed by the test.'));
   });
 
+  it('keeps the version from before the edit, puts it back, and can undo that', async () => {
+    const id = fs.readdirSync(path.join(DATA, 'demos')).find(d => d !== 'toast-1');
+    const made = () => fs.readFileSync(path.join(DATA, 'demos', id, 'demo.json'), 'utf8');
+    const versions = () => fs.readdirSync(path.join(DATA, 'demos', id, 'versions'));
+    const words = 'Typed by the test.';
+    assert.equal(versions().length, 1);
+    const open = async n => {
+      await app.main.click('Previous versions');
+      await until(`${n} in the list`, () => app.main.run(x => document.querySelectorAll('.versions-list li').length === x, n));
+      await until('the text of the newest', () => app.main.run(() => !!document.querySelector('.versions-text article')));
+    };
+    await open(1);
+    assert.ok(!(await app.main.run(() => document.querySelector('.versions-text').textContent)).includes(words));
+    await app.main.click('Restore this version');
+    await until('the edit to be gone', () => !made().includes(words));
+    assert.equal(versions().length, 2);
+    await open(2);
+    assert.ok((await app.main.run(() => document.querySelector('.versions-text').textContent)).includes(words));
+    await app.main.click('Restore this version');
+    await until('the edit to be back', () => made().includes(words));
+    await until('it on the page', async () => (await app.main.text()).includes(words));
+  });
+
+  const pdfScript = () => {
+    const folder = path.join(DATA, 'demos', fs.readdirSync(path.join(DATA, 'demos')).find(d => d !== 'toast-1'));
+    return {
+      versions: path.join(folder, 'versions'),
+      text: () => JSON.stringify(JSON.parse(fs.readFileSync(path.join(folder, 'demo.json'), 'utf8')).sections),
+      count: () => fs.readdirSync(path.join(folder, 'versions')).length,
+      newest: () => fs.readFileSync(path.join(folder, 'versions', fs.readdirSync(path.join(folder, 'versions')).sort().at(-1)), 'utf8'),
+    };
+  };
+  const answer = async title => {
+    await until(`"${title}"`, () => app.main.run(t => document.querySelector('.modal h2')?.textContent.startsWith(t), title));
+    await app.main.run(() => document.querySelector('.modal .btn.danger, .modal .btn.primary').click());
+  };
+  const type = async text => {
+    await app.main.run(() => { const e = document.querySelector('.editor-surface.large'); e.focus(); const s = getSelection(); s.selectAllChildren(e); s.collapseToEnd(); });
+    await app.main.send('Input.insertText', { text });
+  };
+  const rebuild = async () => {
+    await app.main.run(() => document.querySelector('.source-menu > button').click());
+    await app.main.click('Rebuild script from file…');
+    await until('the question', () => app.main.run(() => !!document.querySelector('.modal')));
+    await app.main.run(() => { const box = document.querySelector('.modal input[type=checkbox]'); if (box.checked) box.click(); });
+    await answer('Rebuild');
+  };
+
+  it('keeps the latest words before deleting a section, and brings it back', async () => {
+    const s = pdfScript(), count = s.count();
+    await type(' Before the delete.');
+    await app.main.click('Delete section');
+    await answer('Delete section');
+    await until('the copy, then the section to go', () => s.count() === count + 1 && !s.text().includes('Before the delete.'));
+    assert.match(s.newest(), /Before the delete\./);
+    await app.main.click('Previous versions');
+    await until('the version with it', () => app.main.run(() => document.querySelector('.versions-text')?.textContent.includes('Before the delete.')));
+    await app.main.click('Restore this version');
+    await until('the section to come back', () => s.text().includes('Before the delete.'));
+  });
+
+  it('keeps the latest words before rebuilding from the file', async () => {
+    const s = pdfScript(), count = s.count();
+    await type(' Before the rebuild.');
+    await rebuild();
+    await until('the rebuilt script', () => !s.text().includes('Before the rebuild.') && !s.text().includes('Typed by the test.') && s.count() === count + 1, 60_000);
+    assert.match(s.newest(), /Before the rebuild\./);
+  });
+
+  it('changes nothing when it cannot keep a copy, and asks again before deleting', async () => {
+    const s = pdfScript();
+    await type(' No copy of this.');
+    await until('it to be saved', () => s.text().includes('No copy of this.'));
+    fs.renameSync(s.versions, s.versions + '-aside');
+    fs.writeFileSync(s.versions, 'in the way');
+    try {
+      await rebuild();
+      await until('the message', async () => /Nothing was changed/.test(await app.main.text()), 60_000);
+      assert.match(s.text(), /No copy of this\./);
+      await app.main.click('Delete section');
+      await answer('Delete section');
+      await until('the second question', () => app.main.run(() => document.querySelector('.modal h2')?.textContent === 'Delete without a copy?'));
+      await app.main.run(() => document.querySelector('.modal .btn.ghost').click());
+      await new Promise(r => setTimeout(r, 1000));
+      assert.match(s.text(), /No copy of this\./);
+    } finally {
+      fs.rmSync(s.versions);
+      fs.renameSync(s.versions + '-aside', s.versions);
+    }
+  });
+
   it('imports a Markdown file, keeps the original, and presents it', async () => {
     const talk = fixture('talk.md');
     await app.main.click('Library');
