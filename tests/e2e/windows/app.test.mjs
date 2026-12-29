@@ -262,6 +262,26 @@ describe('library and settings', () => {
   it('ran without errors on either page', () => assert.deepEqual([...app.main.errors, ...prompter.errors], []));
 });
 
+describe('merging sections', () => {
+  let app;
+  before(async () => { app = await App.start({ scripts: [toast] }); });
+  after(() => app?.stop());
+
+  it('keeps the first transition, between the two scripts', async () => {
+    const sections = () => JSON.parse(fs.readFileSync(path.join(DATA, 'demos/toast-1/demo.json'), 'utf8')).sections;
+    await app.main.click('Edit');
+    await until('the editor', () => app.main.run(() => !!document.querySelector('.tone-transition .editor-surface')));
+    await app.main.run(() => { const e = document.querySelector('.tone-transition .editor-surface'); e.focus(); const s = getSelection(); s.selectAllChildren(e); s.collapseToEnd(); });
+    await app.main.send('Input.insertText', { text: 'Now for the thanks.' });
+    await app.main.click('Merge');
+    await until('the question', () => app.main.run(() => !!document.querySelector('.modal .btn.primary')));
+    await app.main.run(() => document.querySelector('.modal .btn.primary').click());
+    await until('one section fewer', () => sections().length === 2);
+    assert.match(sections()[0].script, /Hello there friends.*Now for the thanks\..*Thanks.*Thank you all for coming/s);
+    assert.deepEqual(app.main.errors, []);
+  });
+});
+
 describe('reading time', () => {
   let app, prompter;
   const say = n => `<p>${Array(n).fill('word').join(' ')}</p>`;

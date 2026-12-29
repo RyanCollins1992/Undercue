@@ -90,7 +90,7 @@ Your words go into the speaking script in the order you wrote them.
 
 - **Sections sidebar.** Drag to reorder, or use the ↑ ↓ buttons. **+** adds a section after the selected one.
 - **Section type.** *Opening*, *Main* and *Closing* sections form the run-through. *Reference* sections are opened on demand.
-- **Merge** joins the selected section with the next one. **Split** cuts the speaking script at the cursor and moves the rest into a new section.
+- **Merge** joins the selected section with the next one and keeps all the words of both. The first section's transition moves into the script, just before the second section's title. If neither section has a script, both go into the key points. If the second one is a Reference section, the transition stays at the end. **Split** cuts the speaking script at the cursor and moves the rest into a new section.
 - **Formatting.** Bold, italic, highlight (important phrases), heading, **▸ Cue** (an on-screen step inside the script), bullet and numbered lists, undo/redo. Copy and paste work as usual.
 - Changes save automatically ("Saved" appears next to the name).
 - **Preview** shows every section as it will appear in Full Notes mode.
