@@ -17,7 +17,7 @@ The first time, Undercue places the window at the top centre of your main displa
 | Area | What it shows |
 |---|---|
 | Top bar | Section number and title, elapsed time, capture-protection status, script view (Full / Prompts / Keys), voice following, layout settings, Hide, End |
-| Reminder strip | The section's first reminder ("Don't forget…") and time spent in the section against its planned minutes (turns red when over) |
+| Reminder strip | The section's first reminder ("Don't forget…") and time spent in the section against its planned minutes (changes colour when time is short, red when over). With planned minutes in the script, also whether you are ahead or behind |
 | Script | The current section in the chosen script view. A faint line marks the **reading line**, where voice following keeps the line you are reading |
 | Voice strip | Listening state, "Off script" when you have stepped away from the script, your pace in words per minute, and "End of section" when you reach the end |
 | Bottom bar | Previous, progress through the sections (click to jump), Next |

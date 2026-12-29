@@ -9,6 +9,7 @@ import { errMsg } from '../App';
 import { useDialogs } from '../components/Dialogs';
 import { Icon } from '../components/Icon';
 import { hint, iconHint } from '../lib/hints';
+import { planTalk, sayTime, sectionSeconds } from '../lib/readTime';
 import { RichEditor, type RichEditorHandle } from '../components/RichEditor';
 import { SectionView } from '../components/SectionView';
 import { AiPanel } from '../components/AiPanel';
@@ -178,6 +179,12 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
   };
 
   const run = runSections(demo);
+  const plan = planTalk(run, prefs.prompter.pace);
+  const toSay = run.reduce((n, s) => n + sectionSeconds(s, prefs.prompter.pace), 0);
+  const sayFor = (s: Section) => {
+    const secs = s.kind === 'reference' ? 0 : sectionSeconds(s, prefs.prompter.pace);
+    return secs > 0 && <span className="muted small say-time" {...hint('Reading time', 'Estimated from the number of words and your speaking pace, which you can change in Settings. Action cues are not counted.')}>About {sayTime(secs)} to say</span>;
+  };
   const warnCount = demo.notes.length + demo.sections.reduce((n, s) => n + s.flags.filter(f => f.level === 'warn').length, 0);
 
   return (
@@ -226,6 +233,8 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
               );
             })}
           </ol>
+          {toSay > 0 && <p className="sidebar-time small" {...hint('Reading time', 'Estimated from the words in your run-through and your speaking pace, which you can change in Settings. Action cues are not counted. In the planned time, a section with no planned minutes counts as its estimate.')}>
+            About {sayTime(toSay)} to say{plan.planned ? ` · ${sayTime(plan.total)} planned` : ''}</p>}
           <p className="sidebar-foot muted small">Drag to reorder. Reference sections (cheat sheets, Q&amp;A) are kept out of the run-through and open from the teleprompter’s Reference menu.</p>
         </aside>
 
@@ -235,7 +244,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
               <p className="muted small">Preview of the teleprompter in Full Notes mode.</p>
               {demo.sections.map((s, i) => (
                 <article key={s.id} className={`preview-section ${s.kind}`}>
-                  <header><span className="pill">{s.kind === 'reference' ? 'Reference' : `${run.indexOf(s) + 1} / ${run.length}`}</span><h2>{s.title}</h2>{s.minutes ? <span className="muted small">~{s.minutes} min</span> : null}</header>
+                  <header><span className="pill">{s.kind === 'reference' ? 'Reference' : `${run.indexOf(s) + 1} / ${run.length}`}</span><h2>{s.title}</h2>{s.minutes ? <span className="muted small">~{s.minutes} min</span> : null}{sayFor(s)}</header>
                   <SectionView s={s} next={s.kind === 'reference' ? undefined : run[run.indexOf(s) + 1]} mode="full" />
                   {i < demo.sections.length - 1 && <hr />}
                 </article>
@@ -273,6 +282,7 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
                 <label className="minutes small">Planned
                   <input type="number" min={0} max={240} step={0.5} value={section.minutes ?? ''} placeholder="–"
                     onChange={e => setSection({ minutes: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} />min</label>
+                {sayFor(section)}
                 {section.pages.length > 0 && (demo.source?.kind === 'pdf' || demo.source?.kind === 'powerpoint') && <span className="muted small">{demo.source.kind === 'pdf' ? 'PDF page' : 'Slide'} {section.pages.join(', ')}</span>}
               </div>
 

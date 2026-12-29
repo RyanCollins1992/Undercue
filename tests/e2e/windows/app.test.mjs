@@ -171,6 +171,84 @@ describe('library and settings', () => {
   it('ran without errors on either page', () => assert.deepEqual([...app.main.errors, ...prompter.errors], []));
 });
 
+describe('reading time', () => {
+  let app, prompter;
+  const say = n => `<p>${Array(n).fill('word').join(' ')}</p>`;
+  const talk = { ...toast, id: 'timed-1', name: 'Timed talk', sections: [
+    { ...toast.sections[0], id: 't1', title: 'First', script: say(150) + '<h3>Click the big button</h3>', minutes: 2 },
+    { ...toast.sections[0], id: 't2', title: 'Second', script: say(100), minutes: 0.1 },
+    { ...toast.sections[0], id: 't3', title: 'Third', script: say(200), minutes: undefined },
+  ] };
+  before(async () => { app = await App.start({ scripts: [talk], prefs: { prompter: { pace: 100 } } }); });
+  after(() => app?.stop());
+  const has = (page, css) => page.run(c => document.querySelector(c)?.textContent ?? null, css);
+
+  it('shows how long each section and the whole talk take to say', async () => {
+    await app.main.click('Edit');
+    await until('the section estimate', async () => (await has(app.main, '.section-meta .say-time')) === 'About 1 min 30 sec to say');
+    assert.equal((await has(app.main, '.sidebar-time')).trim(), 'About 4 min 30 sec to say · 4 min 10 sec planned');
+    await app.main.click('Library');
+  });
+
+  it('shows ahead or behind, and changes colour when a section runs short of time, then over', async () => {
+    prompter = await app.present('Meeting mode', 'word word');
+    await until('on time', async () => (await has(prompter, '.p-keeping')) === 'On time');
+    assert.ok(await prompter.run(() => !!document.querySelector('.p-remind.ok')));
+    await prompter.click('Next section');
+    await until('ahead', async () => (await has(prompter, '.p-keeping.ahead')) === '2 min ahead');
+    await until('the warning', () => prompter.run(() => !!document.querySelector('.p-remind.soon')), 4000);
+    await until('the over-time colour', () => prompter.run(() => !!document.querySelector('.p-remind.over')), 10_000);
+  });
+
+  it('holds the section time while the timer is paused', async () => {
+    const time = () => has(prompter, '.p-remind-time');
+    await prompter.run(() => document.querySelector('.p-timer').click());
+    await until('the pause', () => prompter.run(() => !!document.querySelector('.p-timer.paused')));
+    const held = await time();
+    await new Promise(r => setTimeout(r, 2500));
+    assert.equal(await time(), held);
+    await prompter.run(() => document.querySelector('.p-timer').click());
+  });
+
+  it('compares from the section a reopened talk starts at', async () => {
+    await prompter.click('Next section');
+    await until('the third section', async () => /Third/.test(await prompter.text()));
+    await until('the place to be saved', () => app.saved().sessions?.['timed-1']?.current === 2);
+    await prompter.run(() => { location.reload(); });
+    await until('on time at section 3', async () => /Third/.test(await prompter.text()) && (await has(prompter, '.p-keeping')) === 'On time');
+  });
+
+  it('shows the time planned from there, starts again from an earlier section, and restarts', async () => {
+    prompter = await app.present('Present', 'Third');
+    const planned = () => has(prompter, '.p-planned');
+    await until('the third section alone', async () => /^\/ 2:0[0-3]$/.test(await planned()));
+    await prompter.click('Prev');
+    await until('the second section and the third', async () => /^\/ 2:(0[6-9]|[12]\d)$/.test(await planned()));
+    await prompter.run(() => document.querySelector('.p-jump').click());
+    await prompter.click('Restart from the beginning…');
+    await prompter.click('Restart');
+    await until('the whole talk', async () => (await planned()) === '/ 4:06');
+    assert.equal(await has(prompter, '.p-badge.p-keeping'), 'On time');
+  });
+
+  it('keeps the plan it opened with when the pace is changed in Settings', async () => {
+    await app.main.click('Settings');
+    await until('Settings to open', () => app.main.run(() => !!document.querySelector('.settings')));
+    await app.main.run(() => {
+      const i = [...document.querySelectorAll('.settings label')].find(l => l.textContent.includes('Speaking pace')).querySelector('input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '200');
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await app.main.run(() => { [...document.querySelectorAll('.settings label')].find(l => l.textContent.includes('Speaking pace')).querySelector('input').dispatchEvent(new KeyboardEvent('keyup', { bubbles: true })); });
+    await until('the pace to be saved', () => app.saved().prompter?.pace === 200);
+    await new Promise(r => setTimeout(r, 1500));
+    assert.equal(await has(prompter, '.p-planned'), '/ 4:06');
+    await app.main.click('Close');
+  });
+
+  it('ran without errors on either page', () => assert.deepEqual([...app.main.errors, ...prompter.errors], []));
+});
+
 describe('a settings file where "next section" has the panic hotkey', () => {
   let app;
   before(async () => { app = await App.start({ scripts: [toast], prefs: { shortcuts: { next: 'Control+Alt+H' } } }); });

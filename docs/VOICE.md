@@ -24,7 +24,7 @@ Auto-scroll is switched off while voice following is on. Auto-scroll has its own
 | Vocabulary limited to the words of the current section | Makes recognition much more accurate for your script |
 | Matching heard words to your script (`src/lib/voice/align.ts`) | Needs several words in a row to agree before it moves. It follows small skips, needs stronger evidence for big jumps and the most evidence for going backwards. ▸ action cues are ignored because they aren't spoken |
 
-Audio is **never recorded, saved or sent anywhere**. The recognised words are kept in memory only, for the "heard" strip and position tracking, and are discarded when you stop.
+Audio is **never recorded, saved or sent anywhere**. The recognised words are kept in memory only, for the "heard" strip and position tracking, and are discarded when you stop. Once Undercue has followed you for a minute it saves one number, your speaking pace in words a minute, to estimate how long scripts take.
 
 ## Permissions and privacy
 

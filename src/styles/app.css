@@ -108,6 +108,7 @@
 .sl-num { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 650; background: var(--panel); border: 1px solid var(--border); color: var(--text-2); }
 .section-list li.on .sl-num { background: var(--accent-strong); color: #fff; border-color: transparent; }
 .sl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-time { padding: 8px 16px; margin: 0; border-top: 1px solid var(--border); color: var(--text-2); }
 .sidebar-foot { padding: 10px 16px 14px; margin: 0; border-top: 1px solid var(--border); line-height: 1.45; }
 .pane { flex: 1; min-width: 0; overflow: auto; }
 .section-edit { max-width: 860px; margin: 0 auto; padding: 26px 32px 80px; }

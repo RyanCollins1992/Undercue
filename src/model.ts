@@ -1,5 +1,7 @@
 // Core data model. Everything is stored locally as JSON (see src-tauri/src/storage.rs).
 
+import { DEFAULT_PACE, usablePace } from './lib/readTime';
+
 export const SCHEMA_VERSION = 1;
 
 /** intro/main/conclusion form the run-through; reference sections (cheat sheets,
@@ -99,6 +101,8 @@ export interface PrompterPrefs {
   locked: boolean;
   showTimer: boolean;
   autoScrollSpeed: number; // px per second
+  /** Speaking pace in words a minute, for time estimates. Voice following updates it. */
+  pace: number;
   captureExclusion: boolean;
   globalShortcuts: boolean;
   /** Voice following: the presenter has read and accepted how it works. */
@@ -181,6 +185,7 @@ export const DEFAULT_PREFS: Prefs = {
     locked: false,
     showTimer: true,
     autoScrollSpeed: 24,
+    pace: DEFAULT_PACE,
     captureExclusion: true,
     globalShortcuts: true,
     voiceConsent: false,
@@ -220,6 +225,7 @@ export function mergePrefs(raw: unknown): Prefs {
     prompter: {
       ...DEFAULT_PREFS.prompter, ...(r.prompter ?? {}),
       meeting: { ...DEFAULT_MEETING, ...(r.prompter?.meeting ?? {}) },
+      pace: usablePace(r.prompter?.pace),
     },
     shortcuts: { ...DEFAULT_SHORTCUTS, ...(r.shortcuts ?? {}) },
     ai: { ...DEFAULT_AI, ...(r.ai ?? {}) },
