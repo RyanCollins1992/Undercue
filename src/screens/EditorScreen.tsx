@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Demo, Prefs, ReviewFlag, Section, SectionKind, SourceKind } from '../model';
 import { blankSection, runSections } from '../model';
+import { mergeSections } from '../lib/merge';
 import { store } from '../lib/store';
 import { decodeText, KIND_NAME, sourceKind } from '../lib/source';
 import { send } from '../lib/events';
@@ -107,18 +108,11 @@ export function EditorScreen({ id, actions, onBack, prefs, onOpenSettings }: { i
     if (!section || !nx) return;
     const ok = await dlg.confirm({ title: 'Merge sections?', body: <p>“{nx.title}” will be merged into “{section.title}”. All text is kept.</p>, confirmLabel: 'Merge' });
     if (!ok) return;
-    const join = (a: string, b: string) => (a && b ? a + b : a || b);
     update(d => ({
       ...d,
-      sections: d.sections.filter(s => s.id !== nx.id).map(s => s.id !== section.id ? s : {
-        ...s,
-        script: join(s.script, nx.script.trim() ? `<h2>${escapeHtml(nx.title)}</h2>${nx.script}` : ''),
-        actions: join(s.actions, nx.actions), points: join(s.points, nx.points),
-        reminders: join(s.reminders, nx.reminders), transition: nx.transition || s.transition,
-        flags: [...s.flags, ...nx.flags], pages: [...new Set([...s.pages, ...nx.pages])].sort((a, b) => a - b),
-        minutes: s.minutes || nx.minutes ? (s.minutes ?? 0) + (nx.minutes ?? 0) : undefined,
-      }),
+      sections: d.sections.filter(s => s.id !== nx.id).map(s => (s.id === section.id ? mergeSections(s, nx) : s)),
     }), true);
+    setAiUndo(null); // it would put back the wording from before the merge
   };
 
   const split = () => {
@@ -350,4 +344,3 @@ function SourceMenu({ demo, onReplace, onReprocess }: { demo: Demo; onReplace: (
   );
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
